@@ -1,0 +1,1229 @@
+================================================================================
+PESQUISA PROFUNDA: O QUE OS OUTROS MOTORES TÊM QUE O aion-claw NÃO TEM
+Plataformas: GitHub, GAIA, SWE-bench, SWE-bench Pro, Terminal-Bench,
+             ArXiv, AAIF, Linux Foundation, OpenHands, SWE-agent,
+             Aider, Goose, Cline, Codex CLI, Gemini CLI, Claude Code,
+             AutoCodeRover, Agentless, Live-SWE-agent, A2A Protocol
+Data: Maio 2026
+Fontes verificadas e atualizadas ao vivo
+================================================================================
+
+================================================================================
+PARTE 1 — PANORAMA DOS BENCHMARKS E MÉTRICAS (MAIO 2026)
+================================================================================
+
+BENCHMARKS PRINCIPAIS E QUEM LIDERA CADA UM
+================================================================================
+
+BENCHMARK 1: SWE-bench Verified (500 instâncias validadas por humanos)
+  - Líder geral:   Claude Opus 4.7 → 87.6% (scaffold proprietário Anthropic)
+  - GPT-5.3 Codex  → 85.0%
+  - Claude Opus 4.5 → 80.9%
+  - Melhor open-source scaffold: Live-SWE-agent + Claude Opus 4.5 → 79.2%
+  - OpenHands + Claude Sonnet 4.5 → ~77%
+  - Média dos 83 modelos listados: 63.4%
+  - Nota: Em abril/2026, pesquisadores de Berkeley provaram que os 8
+    benchmarks principais podem ser reward-hacked para ~100%. Priorize
+    medições de terceiros (Epoch AI, BenchLM) e evals próprias.
+
+BENCHMARK 2: SWE-bench Pro (resistente a contaminação, codebases enterprise)
+  - Live-SWE-agent: 45.8% (melhor open-source documentado)
+  - Proxy melhor de capacidade real em produção
+
+BENCHMARK 3: GAIA (General AI Assistants — raciocínio real, multistep, multimodal)
+  - Claude Sonnet 4.5 → 74.6% (Princeton HAL, #1)
+  - Anthropic ocupa os 6 primeiros lugares no ranking HAL
+  - Claude Mythos Preview → 52.3% (BenchLM)
+  - Avalia: navegação web, raciocínio multi-step, uso de ferramentas,
+    compreensão multimodal
+
+BENCHMARK 4: WebArena (navegação autônoma na web)
+  - Claude Mythos Preview → 68.7%
+  - GPT-5.4 Pro → 65.8%
+  - Baseline humano: ~78%
+
+BENCHMARK 5: Terminal-Bench 2.0
+  - Codex CLI → 77.3% (referência citada no relatório original)
+  - Avalia tarefas reais em terminal, incluindo debugging e automação
+
+BENCHMARK 6: NYU CTF Benchmark (segurança ofensiva)
+  - SWE-agent EnIGMA → 13.5% (estado da arte, 3x melhor que anterior)
+  - Único agente com capacidades de segurança ofensiva documentadas
+
+aion-claw STATUS: Nenhum benchmark público documentado em nenhuma dessas categorias.
+
+
+================================================================================
+PARTE 2 — O QUE CADA MOTOR TEM E O aion-claw NÃO TEM
+================================================================================
+
+================================================================================
+MOTOR 1: Live-SWE-agent (OpenAutoCoder / ArXiv 2511.13646)
+GitHub: https://github.com/OpenAutoCoder/live-swe-agent
+Score: 79.2% SWE-bench Verified — MELHOR scaffold open-source
+================================================================================
+
+FUNCIONALIDADE EXCLUSIVA: AUTO-EVOLUÇÃO EM RUNTIME (Live Self-Evolution)
+
+O que é:
+  Live-SWE-agent começa com o scaffold MÍNIMO possível (apenas acesso a bash)
+  e ESCREVE SUAS PRÓPRIAS FERRAMENTAS durante a resolução do problema.
+
+  Quando detecta que está faltando uma ferramenta:
+  1. Escreve o script da ferramenta como código
+  2. Adiciona ao seu ambiente de execução
+  3. Continua a tarefa com a nova ferramenta disponível
+
+  Isso acontece DENTRO do mesmo episódio de resolução, em tempo real.
+  Não é treinamento offline. É auto-modificação ao vivo.
+
+Diferença para os outros:
+  - Scaffolds tradicionais: conjunto fixo de ferramentas pré-definidas
+  - Live-SWE-agent: conjunto dinâmico que o próprio agente expande
+  - Darwin-Gödel Machine: auto-melhoria existe, mas requer treinamento offline custoso
+  - Live-SWE-agent: sem treinamento, sem custo extra, sem curadoria de dataset
+
+O que o aion-claw tem:
+  - Conjunto fixo de 6 ferramentas nativas (bash, read_file, write_file,
+    edit_file, glob_search, grep_search)
+  - Nenhuma capacidade de criar ferramentas novas em runtime
+
+LACUNA NOVA:
+  → Runtime Tool Synthesis: o agente escreve e registra novas ferramentas
+    durante a execução sem reiniciar ou recompilar
+
+
+================================================================================
+MOTOR 2: OpenHands (All-Hands AI, ex-OpenDevin)
+GitHub: https://github.com/OpenHands/OpenHands
+Licença: MIT | Score: ~77% SWE-bench Verified
+================================================================================
+
+FUNCIONALIDADE 1: DOCKER SANDBOX RUNTIME COMPLETO
+
+O que é:
+  OpenHands executa TODO código em um container Docker isolado.
+  Arquitetura client-server real:
+  - Backend OpenHands (fora do container)
+  - OH Runtime Image (container Docker customizável por projeto)
+  - Dentro do container: ActionExecutor, BashShell, Browser, Jupyter Server,
+    Plugin System, todos comunicando via REST API
+
+Por que importa:
+  - Código arbitrário roda sem risco ao sistema host
+  - Isolamento real por sessão/usuário/projeto
+  - Container baseado em imagem Docker CUSTOMIZÁVEL pelo usuário
+  - "Não funciona na minha máquina" não existe — ambiente determinístico
+  - Controle de recursos (RAM, CPU, rede) via Docker nativo
+
+O que o aion-claw tem:
+  - Bash direto no ambiente do usuário, sem isolamento
+  - PermissionEnforcer existe no brain mas não conectado
+
+FUNCIONALIDADE 2: MICROAGENT ARCHITECTURE (Memória por Domínio)
+
+O que é:
+  OpenHands tem "microagents" — agentes especializados ativados
+  automaticamente por palavras-chave no contexto.
+
+  Exemplo: quando o usuário menciona "GitHub", o microagent de GitHub
+  é ativado e injeta conhecimento especializado sobre workflows do GitHub.
+
+  Sistema de dois níveis:
+  - Memory: retrieval baseado em microagents (conhecimento especializado)
+  - ConversationMemory: processa histórico de eventos para o LLM
+
+Por que importa:
+  - Agente automaticamente sabe lidar com tecnologias específicas
+  - Sem precisar de prompt manual
+  - Conhecimento modular e atualizável independentemente
+
+O que o aion-claw tem:
+  - Apenas --system-prompt global passado na linha de comando
+  - Sem domínio-specific knowledge injection
+
+FUNCIONALIDADE 3: JUPYTER KERNEL INTEGRADO
+
+O que é:
+  Dentro do container Docker, OpenHands tem um Jupyter Server.
+  O agente pode executar Python interativo com estado persistente,
+  plotar gráficos, fazer análise de dados, e ver outputs ricos.
+
+O que o aion-claw tem:
+  - Apenas bash. Sem execução interativa com estado.
+
+FUNCIONALIDADE 4: BROWSER INTEGRADO NO CONTAINER
+
+O que é:
+  O container Docker do OpenHands inclui um browser controlável.
+  O agente pode navegar na web, fazer screenshots, preencher formulários,
+  e interagir com UIs web para testes de integração.
+
+O que o aion-claw tem:
+  - web_search não implementado
+  - screenshot não implementado
+
+
+================================================================================
+MOTOR 3: Aider (Aider-AI)
+GitHub: https://github.com/Aider-AI/aider
+Licença: Apache 2.0 | 30k+ stars
+================================================================================
+
+FUNCIONALIDADE 1: REPO MAP COM TREE-SITTER + PAGERANK (Única no mercado)
+
+O que é:
+  Aider cria um MAPA VIVO do repositório inteiro usando Tree-sitter
+  para fazer parse AST de TODAS as linguagens suportadas.
+
+  O mapa contém:
+  - Classes, métodos, funções com tipos e assinaturas de call
+  - Como cada símbolo é definido e referenciado entre arquivos
+  - Dependências entre arquivos como grafo
+
+  Para repositórios grandes (que não cabem no contexto):
+  - Algoritmo de ranking de grafos (similar ao PageRank)
+  - Seleciona as partes MAIS RELEVANTES para o estado atual do chat
+  - Otimiza para caber no token budget disponível
+
+  Enviado ao LLM em CADA request — o modelo sempre "vê" o codebase inteiro
+  mesmo sem carregar todos os arquivos.
+
+Por que importa:
+  - LLM pode entender APIs de módulos só pelo mapa
+  - LLM sabe quais arquivos pedir para ver mais detalhes
+  - Código novo escrito pelo agente respeita abstrações existentes
+  - Funciona em repos de qualquer tamanho
+
+O que o aion-claw tem:
+  - glob_search e grep_search (busca textual/padrão)
+  - Sem mapa semântico do repositório
+  - Sem ranking por relevância
+  - LspRegistry existe no brain mas não conectado
+
+LACUNA NOVA:
+  → Semantic Repo Map: índice AST + grafo de dependências com ranking
+    de relevância por contexto de conversa
+
+FUNCIONALIDADE 2: ARCHITECT MODE (Planejamento Separado de Execução)
+
+O que é:
+  Dois modelos diferentes trabalhando juntos:
+  - Architect model: pensa alto nível, planeja a mudança
+  - Editor model: executa a mudança com formato específico (diff/whole/udiff)
+
+  O Architect NUNCA toca nos arquivos diretamente.
+  O Editor NUNCA decide o que fazer — só executa.
+
+  Isso permite usar o modelo mais caro/inteligente para raciocínio e o
+  mais barato/rápido para edições mecânicas.
+
+O que o aion-claw tem:
+  - Um único modelo faz tudo (raciocínio + execução)
+  - Modo Plan existe no protocolo mas não implementado no bin
+
+FUNCIONALIDADE 3: EDIT FORMATS MÚLTIPLOS
+
+O que é:
+  Aider suporta 4 formatos de edição de código:
+  - whole: arquivo completo reescrito
+  - diff: unified diff format
+  - udiff: diff estendido com contexto
+  - editor: integração com editor externo
+
+  O formato é escolhido automaticamente por modelo/capacidade.
+
+O que o aion-claw tem:
+  - write_file e edit_file (formato proprietário do protocolo)
+
+FUNCIONALIDADE 4: ATOMIC GIT COMMITS POR MUDANÇA
+
+O que é:
+  Cada mudança feita pelo Aider vira um commit Git automático
+  com mensagem gerada pelo LLM descrevendo a mudança.
+
+  Benefícios:
+  - Histórico granular de CADA ação do agente
+  - Rollback trivial de qualquer mudança
+  - Blame/log mostra exatamente o que o agente fez
+
+O que o aion-claw tem:
+  - Nenhum controle de versão integrado
+  - bash pode rodar git, mas não é gerenciado pelo motor
+
+FUNCIONALIDADE 5: VOICE CODING
+
+O que é:
+  Aider tem integração com voz (commands.voice) — o usuário
+  fala a instrução e o Aider transcreve e executa.
+
+O que o aion-claw tem:
+  - Input apenas via texto (stdin)
+
+FUNCIONALIDADE 6: LINT E TEST INTEGRADOS PÓS-EDIÇÃO
+
+O que é:
+  Após cada mudança, Aider executa automaticamente:
+  - Linter configurado pelo usuário
+  - Suite de testes do projeto
+  - Se falhar → agente vê o erro e auto-corrige
+
+O que o aion-claw tem:
+  - bash pode rodar qualquer comando, mas não é orquestrado automaticamente
+
+FUNCIONALIDADE 7: MULTI-MODEL POR TAREFA
+
+O que é:
+  Aider permite configurar modelos diferentes por função:
+  - Modelo de chat (raciocínio)
+  - Modelo de edição (precisão)
+  - Modelo de commit (geração de mensagem)
+
+O que o aion-claw tem:
+  - Um modelo configurável via set_config
+  - Sem composição de múltiplos modelos
+
+
+================================================================================
+MOTOR 4: Goose (Block → AAIF / Linux Foundation)
+GitHub: https://github.com/aaif-goose/goose
+Licença: Apache 2.0 | Governança: Linux Foundation
+================================================================================
+
+FUNCIONALIDADE 1: ADVERSARY MODE (Revisor Independente de Tool Calls)
+
+O que é:
+  Um agente LLM SEPARADO que assiste silenciosamente a CADA tool call
+  antes de ser executada.
+
+  Funcionamento:
+  1. Antes de cada tool call, o Adversary recebe:
+     - Tarefa original do usuário
+     - Mensagens recentes do contexto
+     - Detalhes do tool call que vai executar
+  2. Adversary retorna ALLOW ou BLOCK
+  3. Tool calls BLOQUEADAS são negadas — o agente principal não pode tentar de novo
+
+  Configurado em ~/.config/goose/adversary.md (regras em linguagem natural)
+  Exemplos de bloqueio:
+  - Exfiltração de dados (POST para URLs desconhecidas)
+  - Destruição fora do escopo (deletar system files)
+  - Execução de código obfuscado
+  - Escalada de privilégios desnecessária
+
+  Usa o MESMO modelo/provider já configurado. Sem API key extra.
+
+Por que é superior ao hook chains do aion-claw:
+  - Hook chains: script externo, lógica pré-programada
+  - Adversary: LLM com raciocínio contextual, entende nuances e intenção
+
+O que o aion-claw tem:
+  - PreToolUse hooks (podem bloquear com exit code 2)
+  - Sem entendimento contextual — apenas lógica de script
+
+LACUNA NOVA:
+  → LLM-based Adversary Reviewer: segundo LLM independente revisa
+    cada tool call com contexto completo antes de executar
+
+FUNCIONALIDADE 2: RECIPES (Workflows YAML Reutilizáveis e Compartilháveis)
+
+O que é:
+  Capture qualquer sessão Goose como um Recipe YAML:
+  - Título e descrição
+  - Instruções para o agente
+  - Prompt inicial pre-preenchido
+  - Atividades (botões clicáveis para o usuário)
+  - Parâmetros dinâmicos
+  - Modelo e provider específico para o recipe
+  - Extensions permitidas (controle granular)
+  - Schema de output JSON (para automação estruturada)
+  - Sub-recipes aninhados
+
+  Recipes podem ser:
+  - Compartilhados com equipes
+  - Executados em CI/CD
+  - Publicados no marketplace público
+  - Parametrizados para uso genérico
+
+O que o aion-claw tem:
+  - Sem sistema de workflows capturáveis
+  - CronRegistry no brain mas não conectado
+
+LACUNA NOVA:
+  → Workflow Recipes: capture sessões como YAML portável,
+    compartilhe com equipes, execute em CI com parâmetros
+
+FUNCIONALIDADE 3: MCP APPS (UI Interativa Retornada por Tools)
+
+O que é:
+  Extensions/tools no Goose podem retornar HTML interativo
+  que renderiza como interface dentro do chat.
+
+  Lançado em janeiro/2026 com 9 parceiros (Amplitude, Asana, Box,
+  Canva, Clay, Figma, Hex, monday.com, Slack).
+
+  O agente pode retornar:
+  - Botões clicáveis
+  - Formulários
+  - Visualizações de dados
+  - Dashboards interativos
+
+  Tudo dentro do chat, em iframes sandboxed.
+
+O que o aion-claw tem:
+  - Outputs: text_delta, tool_result, thinking
+  - OutputType::Image no protocolo mas não implementado
+  - Sem rich UI interativa
+
+LACUNA NOVA:
+  → Rich Tool Outputs: tools retornam HTML/UI interativa
+    (não apenas texto e JSON)
+
+FUNCIONALIDADE 4: PROMPT INJECTION DETECTION (ML-based)
+
+O que é:
+  Sistema ML dedicado que detecta e previne injeção de prompts
+  antes de executar comandos possivelmente perigosos.
+
+  Auto-hospedável via Classification API Specification.
+  Funciona para detectar: comandos camuflados em arquivos,
+  URLs maliciosas em contexto, dados contaminados de MCP servers.
+
+O que o aion-claw tem:
+  - Sem detecção de prompt injection
+  - Hook chains podem bloquear ferramentas, mas sem análise de conteúdo
+
+FUNCIONALIDADE 5: ACP PROVIDERS (Use Suas Assinaturas Existentes)
+
+O que é:
+  Agent Connection Protocol — conecta ao Claude via assinatura Claude.ai,
+  ChatGPT via assinatura ChatGPT, Gemini via assinatura Gemini.
+
+  SEM precisar de API key própria.
+  Usa a autenticação OAuth da assinatura do usuário.
+
+O que o aion-claw tem:
+  - Requer API key explícita para cada provider
+  - Sem suporte a login OAuth de assinatura existente
+
+FUNCIONALIDADE 6: SANDBOX NATIVO PARA DESKTOP (macOS)
+
+O que é:
+  Goose Desktop usa o sandbox nativo do macOS (Apple Sandbox Technology)
+  para controlar:
+  - Acesso a arquivos (quais diretórios o agente pode tocar)
+  - Conexões de rede (quais domínios o agente pode acessar)
+  - Restrições de processo (quais processos filhos podem ser criados)
+
+O que o aion-claw tem:
+  - PermissionEnforcer no brain (não conectado)
+  - Bash sem restrições no ambiente do usuário
+
+
+================================================================================
+MOTOR 5: Cline (VS Code Extension → expanding to CLI)
+GitHub: https://github.com/cline/cline
+Licença: Apache 2.0 | 61.2k stars | 5M+ installs
+================================================================================
+
+FUNCIONALIDADE 1: COMPUTER USE / BROWSER CONTROL NATIVO
+
+O que é:
+  Cline controla o browser diretamente — não via MCP externo,
+  mas como capacidade nativa integrada.
+
+  O agente pode:
+  - Navegar em URLs reais
+  - Fazer screenshots da página
+  - Clicar em elementos via seletores
+  - Preencher formulários
+  - Ler conteúdo dinâmico (Single Page Apps, JS renderizado)
+  - Fazer testes de integração visuais
+
+O que o aion-claw tem:
+  - web_search não implementado
+  - screenshot não implementado
+  - Sem controle de browser
+
+FUNCIONALIDADE 2: PLAN/ACT MODES INTEGRADOS NA UI
+
+O que é:
+  Dois modos explícitos com contextos de conversa separados:
+  - Plan mode: agente propõe e discute sem tocar em arquivos
+  - Act mode: agente executa com aprovação do usuário
+
+  Usuário pode alternar entre os modos.
+  Contextos separados evitam contaminação do histórico de planejamento
+  com o histórico de execução.
+
+O que o aion-claw tem:
+  - AgentMode: Default, AutoEdit, Yolo — sem Plan dedicado
+  - Plan mode previsto no roadmap mas não implementado
+
+FUNCIONALIDADE 3: MCP COM HTTP/SSE REMOTO
+
+O que é:
+  Cline suporta TODOS os tipos de transporte MCP:
+  - stdio (local)
+  - HTTP/SSE (remoto)
+  - Streamable HTTP (2026, novo padrão)
+
+  Isso abre acesso a 3.000+ MCP servers remotos como:
+  - Cloudflare MCP (CDN/Workers)
+  - Stripe MCP (pagamentos)
+  - GitHub MCP (remote)
+  - Slack MCP (remote)
+  - Linear MCP (issues)
+
+O que o aion-claw tem:
+  - Apenas stdio (processo filho local)
+  - Sem HTTP/SSE para MCP servers remotos
+
+LACUNA NOVA (confirmada em pesquisa):
+  → MCP 2026 Features não suportadas pelo aion-claw:
+    - Streamable HTTP transport (spec 2025-06-18)
+    - OAuth 2.1 para MCP servers remotos
+    - Tool Annotations (metadata sobre segurança de tools)
+    - Elicitation (servidor MCP pede input ao usuário)
+    - MCP Apps (tools retornam UI interativa)
+    - MCP Registry (índice central de 10.000+ servers)
+
+
+================================================================================
+MOTOR 6: Claude Code (Anthropic)
+Licença: proprietário (mas com features documentadas e abertas no protocolo)
+================================================================================
+
+FUNCIONALIDADE 1: AGENT TEAMS (Peer-to-Peer Entre Sessões Separadas)
+
+O que é:
+  Agent Teams é diferente de subagentes porque elimina o intermediário.
+
+  Subagentes (que o aion-claw pretende ter):
+  - Rodam DENTRO da sessão principal
+  - Só reportam resultados de volta ao agente principal
+  - Não comunicam entre si
+  - Agente principal é intermediário obrigatório
+
+  Agent Teams (exclusivo Claude Code):
+  - Cada teammate é uma sessão Claude Code INDEPENDENTE
+  - Comunicação DIRETA entre teammates (sem passar pelo líder)
+  - Shared task list acessível por todos
+  - Mailbox de mensagens ponto-a-ponto
+  - Líder coordena, não executa — eficiência máxima
+
+  Ativação: CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1
+
+Por que importa:
+  - Refators complexos com múltiplos domínios em paralelo
+  - Teammates descobrem dependências e comunicam diretamente
+  - Sem gargalo no agente coordenador
+
+O que o aion-claw tem:
+  - TeamRegistry no brain (não conectado)
+  - Sem comunicação peer-to-peer entre instâncias
+
+FUNCIONALIDADE 2: GIT WORKTREES ISOLADOS POR SUBAGENTE
+
+O que é:
+  Cada subagente/teammate trabalha em um git worktree separado:
+  - Cópia isolada do repositório em branch própria
+  - Subagente A não vê mudanças do Subagente B até merge
+  - Se um subagente corrompe algo → apenas seu worktree é afetado
+  - Merge controlado pelo agente líder quando pronto
+
+O que o aion-claw tem:
+  - Todos os agentes operariam no mesmo diretório
+  - Sem isolamento de filesystem entre subagentes paralelos
+
+FUNCIONALIDADE 3: CLAUDE.md MEMORY (Memória Permanente por Projeto)
+
+O que é:
+  Claude Code lê CLAUDE.md automaticamente em qualquer diretório.
+  CLAUDE.md é um arquivo no repositório com instruções permanentes:
+  - Convenções do projeto
+  - Arquitetura preferida
+  - Comandos de build/test/lint
+  - Contexto de negócio relevante
+  - Regras do time
+
+  Também suporta hierarquia: CLAUDE.md local > CLAUDE.md do diretório pai
+
+O que o aion-claw tem:
+  - --system-prompt passado na linha de comando
+  - Sem leitura automática de arquivo de memória por projeto
+  - Sem hierarquia de configurações
+
+
+================================================================================
+MOTOR 7: Codex CLI (OpenAI — reescrita em Rust "codex-rs")
+GitHub: https://github.com/openai/codex
+Licença: Apache 2.0 | Linguagem: 95% Rust (reescrita de TS)
+================================================================================
+
+FUNCIONALIDADE 1: SANDBOXING MULTI-PLATAFORMA NATIVO
+
+O que é:
+  Codex CLI implementa sandbox por plataforma usando APIs nativas:
+
+  - macOS: sandbox-exec (Apple Seatbelt)
+    → Controla acesso a filesystem, rede, processos
+  - Linux: seccomp (Secure Computing Mode do kernel)
+    → Filtra syscalls que o processo filho pode fazer
+  - Windows: AppContainer
+    → Sandbox de processo nível OS
+
+  Completamente integrado ao runtime — não é opcional, é a default.
+  Sem sandbox = modo explicitamente desbloqueado pelo usuário.
+
+O que o aion-claw tem:
+  - Bash sem restrições
+  - PermissionEnforcer no brain (não conectado)
+
+LACUNA NOVA:
+  → Platform-native sandboxing: seccomp (Linux), sandbox-exec (macOS),
+    AppContainer (Windows) — três implementações para cobertura total
+
+FUNCIONALIDADE 2: MEMORIES + CHRONICLE (Memória Persistente Multi-Nível)
+
+O que é:
+  Codex tem sistema de memória em dois níveis:
+
+  Memories:
+  - Fatos sobre o projeto aprendidos ao longo do tempo
+  - Persistidos entre sessões no filesystem
+  - Agente consulta automaticamente memórias relevantes
+  - Usuário pode revisar, editar, deletar memórias
+
+  Chronicle (extensão):
+  - Screen-aware context — lê o que está na tela atualmente
+  - Contexto visual da UI/IDE integrado ao raciocínio do agente
+
+O que o aion-claw tem:
+  - Sessões persistidas em JSONL (histórico de mensagens)
+  - Sem memórias factuais extraídas de sessões
+  - Sem screen-awareness
+
+FUNCIONALIDADE 3: WORKTREES INTEGRADOS
+
+O que é:
+  Codex gerencia git worktrees nativamente para isolamento:
+  - Cada tarefa pode rodar em worktree separado
+  - Múltiplas tarefas paralelas sem conflito de filesystem
+  - Merge controlado quando tarefa é aprovada
+
+O que o aion-claw tem:
+  - Sem gestão de worktrees
+
+FUNCIONALIDADE 4: SUBAGENTS COM SANDBOXES SEPARADOS
+
+O que é:
+  Documentado na página developers.openai.com/codex/concepts/subagents:
+  Subagentes do Codex rodam em sandboxes INDEPENDENTES — filesystem,
+  rede, e processos isolados por subagente.
+
+O que o aion-claw tem:
+  - WorkerRegistry no brain (não conectado)
+  - Quando conectado, subagentes compartilhariam filesystem
+
+
+================================================================================
+MOTOR 8: Gemini CLI (Google)
+GitHub: https://github.com/google-gemini/gemini-cli
+Licença: Apache 2.0
+================================================================================
+
+FUNCIONALIDADE 1: GOOGLE SEARCH NATIVO (Web Grounding)
+
+O que é:
+  Gemini CLI tem acesso nativo ao Google Search integrado.
+  Não é via MCP server externo — é capacidade built-in do modelo.
+
+  O agente pode:
+  - Buscar informações atuais (notícias, documentação, preços)
+  - Verificar fatos em tempo real
+  - Citar fontes das respostas
+  - Combinar busca com raciocínio de código
+
+O que o aion-claw tem:
+  - web_search planejado mas não implementado
+  - Dependeria de MCP server externo quando implementado
+
+FUNCIONALIDADE 2: JANELA DE CONTEXTO 1M+ TOKENS
+
+O que é:
+  Gemini 2.5 Pro (modelo padrão do Gemini CLI) tem contexto de
+  mais de 1 MILHÃO de tokens.
+
+  Impacto prático:
+  - Repositórios inteiros cabem no contexto
+  - Sem necessidade de compactação/truncagem
+  - Sem perda de contexto em sessões longas
+
+O que o aion-claw tem:
+  - Context compaction ao passar 200K chars (~50K tokens)
+  - Trunca mensagens antigas mesmo com compress_summary_text não conectado
+
+FUNCIONALIDADE 3: TIER GRATUITO GENEROSO
+
+O que é:
+  Gemini CLI com Gemini 2.5 Pro é gratuito para uso pessoal
+  sem necessidade de API key paga para começar.
+
+  Impacto no ecossistema: adoção massiva, comunidade ativa.
+
+
+================================================================================
+MOTOR 9: SWE-agent (Princeton University)
+GitHub: https://github.com/SWE-agent/SWE-agent
+Licença: MIT | NeurIPS 2024
+================================================================================
+
+FUNCIONALIDADE 1: AGENT-COMPUTER INTERFACE (ACI)
+
+O que é:
+  SWE-agent propõe que o DESIGN DA INTERFACE ENTRE AGENTE E COMPUTADOR
+  é tão importante quanto o modelo subjacente.
+
+  O ACI do SWE-agent inclui:
+  - Comandos customizados projetados especificamente para o LLM navegar código
+  - Feedback estruturado para o modelo entender resultados de ações
+  - Formatos de output calibrados para minimizar confusão do LLM
+  - Janela de arquivo especial (lê arquivos em chunks com números de linha)
+
+  Ferramentas ACI distintas (não genéricas):
+  - search_dir: busca em diretório com contexto otimizado
+  - search_file: busca em arquivo específico
+  - find_file: encontra arquivo por nome
+  - edit: edição com NÚMERO DE LINHA (não apenas substituição de texto)
+  - goto: navega para linha específica do arquivo
+  - scroll_up/down: scroll no arquivo aberto
+
+O que o aion-claw tem:
+  - Ferramentas genéricas (bash, glob_search, grep_search)
+  - Sem design de interface otimizado para cognição do LLM
+
+LACUNA NOVA:
+  → LM-optimized ACI: tools projetadas especificamente para como LLMs
+    processam informação — não apenas wrappers de comandos Unix
+
+FUNCIONALIDADE 2: CAPACIDADES DE SEGURANÇA OFENSIVA (EnIGMA)
+
+O que é:
+  SWE-agent EnIGMA adiciona modo especializado em segurança ofensiva:
+  - Resolve CTF (Capture The Flag) challenges
+  - 13.5% no NYU CTF Benchmark (3x melhor que qualquer concorrente)
+  - Ferramentas específicas para análise de vulnerabilidades
+  - Reversão binária, exploração de memória, análise de rede
+
+O que o aion-claw tem:
+  - Bash pode executar ferramentas de segurança
+  - Sem modo especializado em segurança ofensiva
+
+FUNCIONALIDADE 3: CONFIGURAÇÃO TOTAL VIA YAML
+
+O que é:
+  Todo o comportamento do SWE-agent é configurável via YAML:
+  - Quais ferramentas estão disponíveis
+  - Formato de edição preferido
+  - Estratégia de navegação
+  - Modelo e temperatura
+  - Prompt templates
+
+  Troca de estratégia sem recompilar.
+
+O que o aion-claw tem:
+  - .aionrs.toml para overrides de provider
+  - sem configuração YAML de comportamento do agente
+
+
+================================================================================
+MOTOR 10: AutoCodeRover (NUS — National University of Singapore)
+GitHub: https://github.com/AutoCodeRoverSG/auto-code-rover
+Licença: MIT | ACM ISSTA 2024 | 51.6% SWE-bench Verified (pass@3)
+================================================================================
+
+FUNCIONALIDADE 1: BUSCA POR AST (Não Apenas Texto)
+
+O que é:
+  AutoCodeRover trabalha diretamente na representação AST do código.
+
+  Ferramentas de busca baseadas em AST:
+  - search_class: encontra classe pelo nome (não string matching)
+  - search_method_in_class: encontra método dentro de classe
+  - search_class_in_file: localiza classe em arquivo específico
+  - search_code: busca por snippet de código com parse AST
+  - search_code_in_file: busca código em arquivo com contexto AST
+  - get_class_hierarchy: retorna hierarquia completa de herança
+
+  Isso significa:
+  - Sem falsos positivos de grep em strings/comentários
+  - Entende herança e polimorfismo
+  - Encontra implementações, não apenas referências textuais
+  - Resiste a refatorações de nome
+
+O que o aion-claw tem:
+  - grep_search: busca textual
+  - glob_search: busca por padrão de nome de arquivo
+  - LspRegistry no brain (não conectado) — mais próximo disso
+
+LACUNA NOVA:
+  → AST-based Code Search: busca semântica em representação de árvore,
+    não apenas pattern matching de texto
+
+FUNCIONALIDADE 2: SPECTRUM-BASED FAULT LOCALIZATION (SBFL)
+
+O que é:
+  AutoCodeRover usa Spectrum-Based Fault Localization — técnica de
+  engenharia de software clássica aplicada ao agente:
+
+  Como funciona:
+  1. Executa os testes do projeto
+  2. Coleta cobertura de código por teste (quais linhas cada teste executa)
+  3. Calcula suspiciousness score para cada linha baseado em:
+     - Quantos testes que FALHAM executam essa linha
+     - Quantos testes que PASSAM NÃO executam essa linha
+  4. Cria ranking de linhas suspeitas de conter o bug
+  5. Agente começa investigação pelas linhas de maior suspeita
+
+  Resultado: bug encontrado em muito menos passos de investigação
+
+O que o aion-claw tem:
+  - Nenhuma análise de cobertura de testes
+  - Agente encontra bugs por exploração ad-hoc
+
+LACUNA NOVA:
+  → Spectrum-Based Fault Localization: análise de cobertura de testes
+    para gerar ranking de suspeita de bugs antes de investigar
+
+
+================================================================================
+MOTOR 11: Agentless (OpenAutoCoder / UIUC)
+GitHub: https://github.com/OpenAutoCoder/Agentless
+Licença: MIT | ACM PACMSE 2024
+================================================================================
+
+FUNCIONALIDADE 1: PIPELINE ESTRUTURADO SEM AGENTE (3 FASES)
+
+O que é:
+  Agentless QUESTIONA se precisamos de agentes complexos.
+  Resolve bugs em 3 fases simples e determinísticas:
+
+  FASE 1 — Localização:
+    a) Análise da estrutura do repositório (sem AST pesado)
+    b) LLM identifica arquivos relevantes pelo nome e conteúdo
+    c) LLM identifica funções/métodos relevantes dentro dos arquivos
+    d) LLM identifica linhas específicas suspeitas
+
+  FASE 2 — Reparo:
+    a) Gera MÚLTIPLOS patches candidatos (amostras de patch)
+    b) Sem loop de agente — apenas LLM → patches
+
+  FASE 3 — Validação de Patches:
+    a) Executa testes existentes em cada patch candidato
+    b) Filtra patches que quebram testes existentes
+    c) Ranqueia patches por qualidade usando o LLM
+
+  Custo: <$0.70 por tarefa no SWE-bench Lite.
+
+Por que importa:
+  - Custo previsível e controlável por tarefa
+  - Sem risco de loop infinito de agente
+  - Determinístico — mesmo input → mesmo processo
+  - Fácil de auditar e debugar
+
+O que o aion-claw tem:
+  - Loop de agente não determinístico
+  - Sem fase de validação de patches
+  - Sem geração de candidatos múltiplos
+
+LACUNA NOVA:
+  → Multi-patch sampling com validação automática: gera N patches,
+    testa todos, ranqueia e propõe o melhor ao usuário
+
+
+================================================================================
+PARTE 3 — PROTOCOLOS E PADRÕES ABERTOS QUE O aion-claw NÃO SUPORTA
+================================================================================
+
+================================================================================
+PROTOCOLO: MCP 2026 (Model Context Protocol, Linux Foundation / AAIF)
+================================================================================
+
+STATUS DO ECOSSISTEMA:
+  - 97 milhões de downloads mensais do SDK (abril/2026)
+  - 10.000+ servidores MCP ativos
+  - Governa: Linux Foundation via AAIF (desde dezembro/2025)
+  - Platinum members: AWS, Anthropic, Google, Microsoft, OpenAI, Cloudflare
+
+VERSÕES DO SPEC E O QUE O aion-claw SUPORTA:
+
+  Spec 2024-11-05 (original):
+  - stdio transport ✅ aion-claw suporta
+  - Tools, Resources, Prompts ✅ parcialmente
+
+  Spec 2025-03-26:
+  - Streamable HTTP transport ❌ NÃO suportado
+  - OAuth 2.1 obrigatório para servers remotos ❌ NÃO suportado
+  - Tool Annotations (readonly, destructive, idempotent) ❌ NÃO suportado
+
+  Spec 2025-06-18:
+  - Elicitation (server pode pedir input ao usuário) ❌ NÃO suportado
+  - Tool Output Schemas (schema de saída estruturada) ❌ NÃO suportado
+  - OAuth Resource Indicators ❌ NÃO suportado
+
+  Spec 2025-11-25 (ATUAL ESTÁVEL):
+  - Streamable HTTP refinado ❌ NÃO suportado
+  - Schema completo de tools/resources/prompts ❌ parcialmente
+
+  Jan/2026 — MCP Apps:
+  - Tools retornam HTML interativo em iframes ❌ NÃO suportado
+  - 9 parceiros enterprise (Figma, Canva, Slack, etc.) ❌ sem acesso
+
+  MCP Registry (set/2025):
+  - Índice central de 10.000+ servers ❌ sem integração
+
+IMPACTO TOTAL:
+  O aion-claw rodando apenas stdio está ISOLADO de 90%+ do ecossistema MCP.
+
+================================================================================
+PROTOCOLO: A2A (Agent2Agent, Google → Linux Foundation)
+================================================================================
+
+O que é:
+  Protocolo aberto para comunicação entre agentes de diferentes frameworks.
+  Complementa MCP (MCP conecta agente a ferramentas, A2A conecta agentes
+  entre si).
+
+  Permite:
+  - Agente A delegar tarefa a Agente B (de outro framework)
+  - Agente B reportar progresso de volta para Agente A
+  - Multi-agent workflows cross-framework e cross-vendor
+  - Padrão JSON-RPC sobre HTTP com streaming SSE
+
+  Quem já implementa: Google ADK, LangGraph, CrewAI, 50+ frameworks.
+  Governado por AAIF junto com MCP desde abril/2026.
+
+O que o aion-claw tem:
+  - TeamRegistry no brain (peer-to-peer interno)
+  - Sem suporte ao protocolo A2A aberto
+  - Sem interoperabilidade com agentes de outros frameworks
+
+LACUNA NOVA:
+  → A2A Protocol: padrão aberto para comunicação inter-agente,
+    essencial para ecossistema multi-framework de 2026
+
+================================================================================
+PROTOCOLO: AGENTS.md (OpenAI → Linux Foundation / AAIF)
+================================================================================
+
+O que é:
+  AGENTS.md é um padrão aberto (contribuído pela OpenAI ao AAIF)
+  para documentação de capacidades de agentes no repositório.
+
+  Similar ao CLAUDE.md mas PADRONIZADO:
+  - Declara quais ferramentas o agente pode usar
+  - Declara capacidades e limitações
+  - Declara convenções do projeto para agentes
+  - Compartilhado em ~/.agents.md (global) e ./AGENTS.md (por projeto)
+
+  Codex CLI: lê AGENTS.md automaticamente.
+  Goose: suporte planejado.
+
+O que o aion-claw tem:
+  - --system-prompt via CLI
+  - Sem leitura automática de AGENTS.md ou equivalente
+
+
+================================================================================
+PARTE 4 — CAPACIDADES POR CATEGORIA AUSENTES NO aion-claw
+================================================================================
+
+CATEGORIA: RACIOCÍNIO E PLANEJAMENTO
+================================================================================
+
+  Capacidade                      | Quem tem                  | aion-claw
+  --------------------------------|---------------------------|----------
+  Modo Plan dedicado              | Claude Code, Codex, Cline | ❌
+  Architect + Editor separados    | Aider                     | ❌
+  Pipeline estruturado (3 fases)  | Agentless                 | ❌
+  Auto-evolução de scaffold       | Live-SWE-agent            | ❌
+  Feedback loop lint/test pós-edit| Aider                     | ❌
+  Multi-patch candidatos          | Agentless                 | ❌
+
+CATEGORIA: MEMÓRIA E CONTEXTO
+================================================================================
+
+  Capacidade                      | Quem tem                  | aion-claw
+  --------------------------------|---------------------------|----------
+  CLAUDE.md / AGENTS.md por proj  | Claude Code, Codex        | ❌
+  Memórias factuais persistentes  | Codex (Memories)          | ❌
+  Screen-aware context            | Codex (Chronicle)         | ❌
+  Microagents por domínio         | OpenHands                 | ❌
+  Repo map semântico (AST+rank)   | Aider                     | ❌
+  RAG sobre codebase com embeeds  | (nenhum implementado bem) | ❌
+  Janela 1M tokens                | Gemini CLI                | ❌
+
+CATEGORIA: EXECUÇÃO E PARALELISMO
+================================================================================
+
+  Capacidade                      | Quem tem                  | aion-claw
+  --------------------------------|---------------------------|----------
+  Subagentes paralelos            | Goose, Codex, Claude Code | ❌ (brain)
+  Agent Teams peer-to-peer        | Claude Code               | ❌ (brain)
+  Git worktrees por subagente     | Claude Code, Codex        | ❌
+  Jupyter kernel integrado        | OpenHands                 | ❌
+  Workflow Recipes / YAML         | Goose                     | ❌
+  CronRegistry / tarefas agend.   | (brain tem)               | ❌ (brain)
+  Modo servidor (API REST)        | Goose (goose serve)       | ❌
+
+CATEGORIA: SEGURANÇA E ISOLAMENTO
+================================================================================
+
+  Capacidade                      | Quem tem                  | aion-claw
+  --------------------------------|---------------------------|----------
+  Docker sandbox isolado          | OpenHands                 | ❌
+  seccomp Linux                   | Codex CLI                 | ❌
+  sandbox-exec macOS              | Codex CLI, Goose Desktop  | ❌
+  Adversary LLM reviewer          | Goose                     | ❌
+  Prompt injection detection (ML) | Goose                     | ❌
+  Egress logging/filtering        | Goose                     | ❌
+  Timeout por ferramenta          | (necessidade básica)      | ❌
+  Tool annotations MCP            | MCP spec 2025-03-26       | ❌
+
+CATEGORIA: FERRAMENTAS NATIVAS
+================================================================================
+
+  Capacidade                      | Quem tem                  | aion-claw
+  --------------------------------|---------------------------|----------
+  Browser control nativo          | OpenHands, Cline, Codex   | ❌
+  Screenshot nativo               | OpenHands, Goose, Cline   | ❌
+  Web search nativo               | Gemini CLI, Goose via MCP | ❌
+  ACI tools LM-otimizadas         | SWE-agent                 | ❌
+  AST-based code search           | AutoCodeRover             | ❌
+  SBFL fault localization         | AutoCodeRover             | ❌
+  PDF extraction                  | (brain tem)               | ❌ (brain)
+  Voice input                     | Aider                     | ❌
+  Atomic git commits              | Aider                     | ❌
+  Lint/test pós-edição            | Aider                     | ❌
+
+CATEGORIA: INTEGRAÇÃO E EXTENSIBILIDADE
+================================================================================
+
+  Capacidade                      | Quem tem                  | aion-claw
+  --------------------------------|---------------------------|----------
+  MCP HTTP/SSE remoto             | Cline, Goose, Claude Code | ❌
+  MCP Streamable HTTP (2026)      | Goose, Cline              | ❌
+  MCP Apps (rich UI)              | Goose                     | ❌
+  MCP Registry integration        | Goose                     | ❌
+  A2A Protocol                    | Google ADK, LangGraph     | ❌
+  AGENTS.md / CLAUDE.md           | Codex, Claude Code        | ❌
+  Plugins dinâmicos               | Goose (70+), (brain tem)  | ❌ (brain)
+  OAuth para providers            | Goose (ACP)               | ❌
+  Multi-model por função          | Aider                     | ❌
+  Config YAML completo            | SWE-agent                 | ❌
+
+CATEGORIA: OBSERVABILIDADE E QUALIDADE
+================================================================================
+
+  Capacidade                      | Quem tem                  | aion-clave
+  --------------------------------|---------------------------|----------
+  Benchmark público documentado   | Todos os outros           | ❌
+  Telemetria conectada            | (brain tem)               | ❌ (brain)
+  Cost tracking por sessão        | Codex, Goose              | ❌
+  Budget enforcement              | AgentBudget, Codex        | ❌
+  Egress logging                  | Goose                     | ❌
+  Event replay para debug         | OpenHands                 | ❌
+
+CATEGORIA: CAPACIDADES DE SEGURANÇA OFENSIVA
+================================================================================
+
+  Capacidade                      | Quem tem                  | aion-claw
+  --------------------------------|---------------------------|----------
+  Modo CTF/segurança ofensiva     | SWE-agent EnIGMA          | ❌
+  Análise de vulnerabilidades     | SWE-agent EnIGMA          | ❌
+
+
+================================================================================
+PARTE 5 — LACUNAS COMPLETAMENTE NOVAS (NÃO ESTAVAM NO RELATÓRIO ORIGINAL)
+================================================================================
+
+LACUNA NOVA 1: Runtime Tool Synthesis (Live-SWE-agent)
+  O agente escreve suas próprias ferramentas durante a execução quando
+  detecta que está faltando uma capacidade. Nenhum outro motor tem isso.
+
+LACUNA NOVA 2: LLM-based Adversary Reviewer (Goose)
+  Segundo LLM independente revisa cada tool call com raciocínio contextual
+  antes de executar. Superior ao hook chains por entender nuance e intenção.
+
+LACUNA NOVA 3: Spectrum-Based Fault Localization — SBFL (AutoCodeRover)
+  Análise de cobertura de testes para ranquear linhas suspeitas de bug.
+  Reduz passos de investigação dramaticamente em repos com test suite.
+
+LACUNA NOVA 4: ACI Design Otimizado para LLM (SWE-agent)
+  Interface projetada especificamente para como LLMs processam informação.
+  Não são wrappers genéricos de comandos Unix — são primitivas cognitivas.
+
+LACUNA NOVA 5: AST-based Code Search (AutoCodeRover)
+  Busca semântica em representação de árvore AST — sem falsos positivos
+  de texto, entende herança, polimorfismo, e estrutura de código real.
+
+LACUNA NOVA 6: Multi-Patch Sampling + Validação Automática (Agentless)
+  Gera N patches candidatos, executa testes em todos, filtra e ranqueia.
+  Custo controlável (<$0.70/task), sem risco de loop infinito de agente.
+
+LACUNA NOVA 7: MCP Apps — Rich Tool Output (Goose, Jan/2026)
+  Tools retornam HTML interativo sandboxed dentro do chat.
+  9 parceiros enterprise já integrados (Figma, Canva, Slack, Amplitude...).
+
+LACUNA NOVA 8: A2A Protocol (Google → Linux Foundation)
+  Padrão aberto para comunicação entre agentes de diferentes frameworks.
+  50+ frameworks já implementam. Essencial para ecossistema 2026.
+
+LACUNA NOVA 9: Workflow Recipes YAML (Goose)
+  Capture qualquer sessão como recipe portável — parâmetros, extensões,
+  subrecipes, outputs estruturados. Compartilhável com equipes e em CI/CD.
+
+LACUNA NOVA 10: Jupyter Kernel Integrado (OpenHands)
+  Execução Python interativa com estado persistente, plots, análise de dados.
+  Sem precisar de processo externo — dentro do container do agente.
+
+LACUNA NOVA 11: Screen-Aware Context / Chronicle (Codex)
+  O agente enxerga o que está na tela do usuário — contexto visual
+  da IDE integrado ao raciocínio do agente.
+
+LACUNA NOVA 12: ACP OAuth Providers (Goose)
+  Conectar ao Claude/ChatGPT/Gemini via assinatura existente, sem API key.
+  Abre o motor para usuários sem acesso a API keys pagas.
+
+LACUNA NOVA 13: Microagents por Domínio (OpenHands)
+  Agentes especializados ativados automaticamente por palavras-chave
+  no contexto. Injetam conhecimento específico de tecnologia sem prompt manual.
+
+LACUNA NOVA 14: SBFL + AST pipeline completo (AutoCodeRover Interactive)
+  Bug localization → AST search → patch → test cycle — tudo integrado
+  num pipeline estruturado sem depender de loop de agente não-determinístico.
+
+
+================================================================================
+PARTE 6 — ROADMAP ATUALIZADO COM NOVAS LACUNAS (PRIORIZADO)
+================================================================================
+
+PRIORIDADE CRÍTICA — Infraestrutura base (bloqueia tudo mais)
+========================================================================
+  #  | O que implementar                               | Dificuldade
+  ---|--------------------------------------------------|------------
+  1  | Conectar ConversationRuntime (fase 2)            | Alta
+  2  | Ponte async (tokio) no aion-claw-bin             | Alta
+  3  | MCP HTTP/SSE + Streamable HTTP (spec 2025-11-25) | Média
+  4  | AGENTS.md / CLAUDE.md memory por projeto         | Baixa
+
+PRIORIDADE ALTA — Diferenciadores de mercado
+========================================================================
+  #  | O que implementar                               | Dificuldade
+  ---|--------------------------------------------------|------------
+  5  | Subagentes paralelos via WorkerRegistry          | Alta
+  6  | Git worktrees isolados por subagente             | Média
+  7  | LSP integrado via LspRegistry                    | Média
+  8  | Sandbox seccomp (Linux) + sandbox-exec (macOS)   | Média
+  9  | Modo Plan/Architect dedicado                     | Baixa
+  10 | Repo map semântico (AST + PageRank)              | Alta
+
+PRIORIDADE ALTA — Novas lacunas descobertas nesta pesquisa
+========================================================================
+  #  | O que implementar                               | Dificuldade
+  ---|--------------------------------------------------|------------
+  11 | Adversary LLM Reviewer (Goose-style)             | Baixa
+  12 | AST-based code search (AutoCodeRover-style)      | Média
+  13 | Atomic git commits por mudança (Aider-style)     | Baixa
+  14 | Lint/test automático pós-edição (Aider-style)    | Baixa
+  15 | Runtime Tool Synthesis (Live-SWE-agent-style)    | Alta
+  16 | Multi-patch sampling + validação (Agentless)     | Média
+  17 | ACI tools LM-otimizadas (SWE-agent-style)        | Média
+  18 | Spectrum fault localization (AutoCodeRover)       | Média
+  19 | A2A Protocol support                             | Alta
+  20 | Workflow Recipes YAML (Goose-style)              | Baixa
+
+PRIORIDADE MÉDIA — Completude e qualidade
+========================================================================
+  #  | O que implementar                               | Dificuldade
+  ---|--------------------------------------------------|------------
+  21 | Browser control nativo (OpenHands-style)         | Alta
+  22 | Microagents por domínio tecnológico              | Média
+  23 | Memórias factuais persistentes (Codex-style)     | Baixa
+  24 | Agent Teams peer-to-peer (Claude Code-style)     | Alta
+  25 | compress_summary_text semântico                  | Baixa
+  26 | Telemetria conectada + cost tracking             | Baixa
+  27 | Timeout por ferramenta configurável              | Baixa
+  28 | Plugin system dinâmico via PluginTool            | Média
+  29 | Ferramentas: pdf_extract, screenshot, web_search | Baixa
+  30 | MCP Apps (rich HTML output de tools)             | Alta
+  31 | Jupyter kernel integrado                         | Alta
+  32 | Voice coding input                               | Média
+  33 | Benchmark público documentado (SWE-bench)        | Baixa*
+
+  * "Baixa" em implementar — "Alta" em impacto de visibilidade
+
+
+================================================================================
+PARTE 7 — VEREDICTO FINAL EXPANDIDO
+================================================================================
+
+O RELATÓRIO ORIGINAL ESTAVA CORRETO — MAS SUBESTIMOU O ABISMO
+================================================================================
+
+O relatório original identificou 22 lacunas. Esta pesquisa identificou
+14 lacunas NOVAS que não estavam mapeadas, para um total de 36 lacunas
+críticas agrupadas em 8 categorias.
+
+AS TRÊS MAIORES DESCOBERTAS DESTA PESQUISA:
+================================================================================
+
+DESCOBERTA 1: Live-SWE-agent + Runtime Tool Synthesis
+  O estado da arte em open-source NÃO É TER MAIS FERRAMENTAS — é
+  ter a capacidade de CRIAR ferramentas em runtime. O aion-claw precisa
+  não apenas conectar suas ferramentas existentes, mas adicionar a
+  capacidade de síntese de tools ao vivo.
+
+DESCOBERTA 2: O protocolo MCP avançou 3 versões além do que o aion-claw suporta
+  O aion-claw suporta MCP spec 2024-11-05 (stdio apenas).
+  O ecossistema está em 2025-11-25 com Streamable HTTP, OAuth, Elicitation,
+  Tool Annotations, e MCP Apps. Suportar apenas stdio isola o aion-claw
+  de 90%+ dos 10.000+ servers MCP disponíveis.
+
+DESCOBERTA 3: A2A Protocol é o próximo gap crítico de ecossistema
+  MCP conecta agente a ferramentas. A2A conecta agentes entre si.
+  Com A2A agora governado pelo Linux Foundation junto com MCP, e 50+
+  frameworks já implementando, o aion-claw sem A2A não conseguirá
+  participar de workflows multi-agente cross-framework — que é onde
+  o mercado enterprise está indo em 2026-2027.
+
+O QUE TORNARIA O aion-claw O MELHOR MOTOR DISPONÍVEL:
+================================================================================
+
+  Fase 1 (próximas semanas) — fundação async + MCP completo:
+    ConversationRuntime + tokio + MCP Streamable HTTP + AGENTS.md
+    → Resolve imediatamente 60% das lacunas de produção
+
+  Fase 2 (próximos meses) — diferenciadores de qualidade:
+    Subagentes + worktrees + sandbox + Plan mode + Adversary reviewer
+    + AST search + fault localization + atomic git commits
+    → Torna o aion-claw competitivo com Claude Code e Codex CLI
+
+  Fase 3 (longo prazo) — liderança de mercado:
+    Runtime Tool Synthesis + A2A Protocol + Browser control +
+    MCP Apps + Jupyter + Agent Teams + Benchmark público
+    → Motor mais completo disponível em qualquer categoria
+
+================================================================================
+FIM DO RELATÓRIO DE PESQUISA
+Gerado em: Maio 2026
+Plataformas pesquisadas: GAIA, SWE-bench, SWE-bench Pro, Terminal-Bench,
+  NYU CTF Benchmark, GitHub, ArXiv, AAIF, Linux Foundation,
+  OpenHands Docs, SWE-agent Docs, Aider Docs, Goose Docs,
+  Codex Docs (OpenAI), Gemini CLI (Google), Claude Code Docs,
+  AutoCodeRover Paper, Agentless Paper, Live-SWE-agent Paper,
+  A2A Protocol Docs, MCP Playground, RapidClaw, AgentGavel,
+  AgentMarketCap, DeployHQ, AgentsAiList
+Páginas verificadas: 30+
+================================================================================

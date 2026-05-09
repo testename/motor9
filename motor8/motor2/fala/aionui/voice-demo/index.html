@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AionUI Voice</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #000; width: 100vw; height: 100vh; overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; }
+
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+
+  /* Bottom panel — slides away when speaking */
+  #bottom {
+    position: fixed; bottom: 0; left: 0; width: 100%; z-index: 20;
+    display: flex; flex-direction: column; align-items: center; padding: 0 0 26px 0;
+    background: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.88) 35%);
+    transition: transform 0.55s cubic-bezier(0.4,0,0.2,1), opacity 0.45s ease;
+    pointer-events: none;
+  }
+  #bottom.hidden { transform: translateY(110%); opacity: 0; pointer-events: none; }
+
+  #transcript { max-width: 580px; width: 92vw; text-align: center; margin-bottom: 10px; min-height: 36px; pointer-events: none; }
+  #you-text { font-size: 12px; color: #3a3a7a; font-style: italic; min-height: 16px; }
+  #ai-text  { font-size: 13px; color: #6868a8; line-height: 1.55; min-height: 18px; margin-top: 4px; }
+
+  #status-text {
+    font-size: 10px; letter-spacing: 0.28em; text-transform: uppercase;
+    color: #252545; margin-bottom: 12px; pointer-events: none; transition: color 0.5s; min-height: 14px;
+  }
+  #status-text.listening     { color: #4a6aff; }
+  #status-text.transcribing  { color: #aa55ff; }
+  #status-text.thinking      { color: #ff8830; }
+  #status-text.wake          { color: #ffcc44; }
+
+  /* Chat input */
+  #chat-wrap {
+    pointer-events: all; display: flex; align-items: center;
+    width: 92vw; max-width: 540px; margin-bottom: 12px;
+    background: rgba(6,6,18,0.72); border: 1px solid #1a1a38;
+    border-radius: 50px; padding: 5px 5px 5px 20px; gap: 6px;
+    backdrop-filter: blur(10px); transition: border-color 0.3s;
+  }
+  #chat-wrap:focus-within { border-color: #2e2e68; background: rgba(8,8,22,0.85); }
+  #chat-input {
+    flex: 1; background: transparent; border: none; outline: none;
+    color: #9090cc; font-size: 13px; caret-color: #5555aa; min-width: 0;
+  }
+  #chat-input::placeholder { color: #1e1e42; }
+  #send-btn {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: #191932; border: 1px solid #2a2a5a;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; color: #5555aa; font-size: 15px;
+    transition: background 0.2s, border-color 0.2s, color 0.2s, transform 0.1s;
+  }
+  #send-btn:hover  { background: #22224a; border-color: #4444aa; color: #9090ee; }
+  #send-btn:active { transform: scale(0.91); }
+
+  /* Controls */
+  #controls { pointer-events: all; display: flex; align-items: center; gap: 14px; }
+  #activate-btn {
+    background: transparent; border: 1px solid #161630; color: #252548;
+    font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase;
+    padding: 6px 20px; border-radius: 40px; cursor: pointer;
+    transition: border-color 0.3s, color 0.3s, background 0.3s;
+  }
+  #activate-btn:hover { border-color: #3535aa; color: #6060cc; background: #07071a; }
+  #activate-btn.on    { border-color: #3535aa; color: #8080ee; background: #07071a; }
+
+  #hint-text { font-size: 9px; letter-spacing: 0.1em; color: #181835; pointer-events: none; }
+  #hint-text span { color: #282860; }
+
+  /* Speaking overlay label */
+  #speak-label {
+    position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%);
+    font-size: 10px; letter-spacing: 0.30em; text-transform: uppercase;
+    color: #33336a; z-index: 30; opacity: 0; pointer-events: none; transition: opacity 0.5s ease;
+  }
+  #speak-label.visible { opacity: 1; }
+
+  /* Error toast */
+  #err {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+    background: #1a0606; border: 1px solid #501010; color: #ee5555;
+    font-size: 11px; padding: 8px 18px; border-radius: 8px;
+    opacity: 0; pointer-events: none; transition: opacity 0.3s; z-index: 99;
+  }
+  #err.show { opacity: 1; }
+
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+<div id="speak-label">falando...</div>
+
+<div id="bottom">
+  <div id="transcript">
+    <div id="you-text"></div>
+    <div id="ai-text"></div>
+  </div>
+  <div id="status-text">aguardando</div>
+
+  <div id="chat-wrap">
+    <input id="chat-input" type="text" placeholder="mensagem..."
+      autocomplete="off" spellcheck="false"
+      onkeydown="if(event.key==='Enter') sendChat()">
+    <button id="send-btn" onclick="sendChat()" title="Enviar">➤</button>
+  </div>
+
+  <div id="controls">
+    <button id="activate-btn" onclick="toggleMode()">ativar</button>
+    <div id="hint-text">diga <span>"ativar"</span> ou clique na tela para começar</div>
+  </div>
+</div>
+
+<div id="err"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+//  PARTICLE CLOUD
+// ══════════════════════════════════════════════════════════════
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+
+let W, H, cx;
+const N = 640;
+let pts = [];
+let t   = 0;
+
+let appState      = 'idle';
+let modeOn        = false;
+let ampTarget     = 0.04;
+let ampSmooth     = 0.04;
+let sphereTarget  = 0;
+let sphereCurrent = 0;
+let cyTarget      = 0;
+let cyCurrent     = 0;
+
+const BANDS      = 32;
+const freqSmooth = new Float32Array(BANDS);
+const freqRaw    = new Float32Array(BANDS);
+let freqRafId    = null;
+let freqT        = 0;
+
+function buildParticles() {
+  pts = [];
+  for (let i = 0; i < N; i++) {
+    let x, y, z, r2;
+    do {
+      x = Math.random() * 2 - 1;
+      y = Math.random() * 2 - 1;
+      z = Math.random() * 2 - 1;
+      r2 = x*x + y*y + z*z;
+    } while (r2 > 1);
+    const bias = 0.5 + Math.random() * 0.5;
+    const len  = Math.sqrt(r2) || 1;
+    const r    = Math.cbrt(r2) * bias;
+    pts.push({
+      ox: x/len*r, oy: y/len*r, oz: z/len*r,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.2 + Math.random() * 0.6,
+      size:  0.55 + Math.random() * 1.25,
+      band:  Math.floor(Math.random() * BANDS),
+    });
+  }
+}
+
+function resize() {
+  W = canvas.width  = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  cx = W * 0.5;
+  updateSphereTarget();
+}
+window.addEventListener('resize', resize);
+
+function updateSphereTarget() {
+  const fracs   = { idle: 0.245, listening: 0.275, transcribing: 0.265, thinking: 0.27, speaking: 0.44, wake: 0.28 };
+  const cyFracs = { idle: 0.44,  listening: 0.43,  transcribing: 0.44,  thinking: 0.44, speaking: 0.42, wake: 0.44 };
+  sphereTarget = Math.min(W, H) * (fracs[appState]   ?? 0.245);
+  cyTarget     = H              * (cyFracs[appState]  ?? 0.44);
+}
+
+function tickFreq() {
+  const lerp = 0.07;
+  for (let i = 0; i < BANDS; i++) freqSmooth[i] += (freqRaw[i] - freqSmooth[i]) * lerp;
+}
+
+function startFreqSim() {
+  freqT = 0; stopFreqSim();
+  (function upd() {
+    freqT += 0.028;
+    for (let i = 0; i < BANDS; i++) {
+      const env  = Math.max(0, 1 - i / BANDS) * 0.72;
+      const wave = Math.sin(freqT * (1.1 + i * 0.08) + i * 0.32) * 0.5 + 0.5;
+      const slow = Math.sin(freqT * 0.35 + i * 0.65) * 0.12 + 0.88;
+      freqRaw[i] = env * wave * slow * ampSmooth;
+    }
+    freqRafId = requestAnimationFrame(upd);
+  })();
+}
+function stopFreqSim() {
+  if (freqRafId) { cancelAnimationFrame(freqRafId); freqRafId = null; }
+  freqRaw.fill(0);
+}
+
+function render() {
+  t += 0.010;
+  ampSmooth     += (ampTarget     - ampSmooth)     * 0.04;
+  sphereCurrent += (sphereTarget  - sphereCurrent) * 0.045;
+  cyCurrent     += (cyTarget      - cyCurrent)     * 0.045;
+  tickFreq();
+  ctx.clearRect(0, 0, W, H);
+
+  const rotSpeed = appState === 'speaking' ? 0.30 : 0.15;
+  const rotY = t * rotSpeed, rotX = t * rotSpeed * 0.5;
+  const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+  const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+  const breathe = 1 + Math.sin(t * 1.6) * 0.022 + ampSmooth * 0.13;
+
+  const proj = pts.map(p => {
+    const b    = freqSmooth[p.band];
+    const disp = 1 + b * 0.20 + Math.sin(t * p.speed + p.phase) * 0.042;
+    let x = p.ox * disp * breathe, y = p.oy * disp * breathe, z = p.oz * disp * breathe;
+    const rx  = x * cosY - z * sinY, rz  = x * sinY + z * cosY;
+    const ry  = y * cosX - rz * sinX, rz2 = y * sinX + rz * cosX;
+    const fov = 2.8, zp = fov + rz2;
+    const px  = cx        + (rx / zp) * sphereCurrent * fov;
+    const py  = cyCurrent + (ry / zp) * sphereCurrent * fov;
+    const depth = (rz2 + 1) * 0.5;
+    return { px, py, depth, size: p.size, b };
+  });
+  proj.sort((a, b2) => a.depth - b2.depth);
+
+  for (const { px, py, depth, size, b } of proj) {
+    let hue, sat, lit, alpha;
+    if (!modeOn) {
+      hue = 220; sat = 14; lit = 22 + depth*14; alpha = 0.055 + depth*0.10;
+    } else if (appState === 'idle') {
+      hue = 218; sat = 25; lit = 32 + depth*22; alpha = 0.09 + depth*0.22;
+    } else if (appState === 'listening') {
+      hue = 205 + depth*40; sat = 60 + b*28; lit = 42 + depth*28 + b*18; alpha = 0.12 + depth*0.44 + b*0.28;
+    } else if (appState === 'transcribing') {
+      const pulse = Math.sin(t * 4) * 0.5 + 0.5;
+      hue = 270 + depth*20; sat = 60; lit = 38 + depth*24 + pulse*12; alpha = 0.11 + depth*0.38 + pulse*0.13;
+    } else if (appState === 'thinking') {
+      const pulse = Math.sin(t * 3.2) * 0.5 + 0.5;
+      hue = 28 + depth*18; sat = 68; lit = 38 + depth*28 + pulse*10; alpha = 0.12 + depth*0.40 + pulse*0.14;
+    } else { // speaking
+      hue = 215 + depth*60 + b*40; sat = 42 + b*38; lit = 48 + depth*34 + b*26; alpha = 0.14 + depth*0.54 + b*0.34;
+    }
+    const r = Math.max(0.4, size * (0.55 + depth*0.65 + b*0.72));
+    ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI*2);
+    ctx.fillStyle = `hsla(${hue},${sat}%,${lit}%,${Math.min(1, alpha)})`;
+    ctx.fill();
+    if (depth > 0.66 && b > 0.28 && (appState === 'speaking' || appState === 'listening')) {
+      ctx.beginPath(); ctx.arc(px, py, r*2.6, 0, Math.PI*2);
+      ctx.fillStyle = `hsla(${hue},80%,80%,${Math.min(0.08, b*0.10)})`;
+      ctx.fill();
+    }
+  }
+  requestAnimationFrame(render);
+}
+resize(); buildParticles(); render();
+
+// ══════════════════════════════════════════════════════════════
+//  STATE MACHINE
+// ══════════════════════════════════════════════════════════════
+const ampTargets = { idle: 0.04, listening: 0.40, transcribing: 0.22, thinking: 0.30, speaking: 0.82, wake: 0.45 };
+const stateLabels = {
+  idle: () => modeOn ? 'aguardando...' : 'aguardando',
+  listening:    () => 'ouvindo...',
+  transcribing: () => 'transcrevendo...',
+  thinking:     () => 'pensando...',
+  speaking:     () => '',
+  wake:         () => 'ativando...',
+};
+
+function setState(s) {
+  appState = s;
+  updateSphereTarget();
+  ampTarget = ampTargets[s] ?? 0.04;
+
+  const el = document.getElementById('status-text');
+  el.className = s;
+  el.textContent = (stateLabels[s] ?? (() => s))();
+
+  const bottom = document.getElementById('bottom');
+  const label  = document.getElementById('speak-label');
+  if (s === 'speaking') {
+    bottom.classList.add('hidden');
+    label.classList.add('visible');
+  } else {
+    bottom.classList.remove('hidden');
+    label.classList.remove('visible');
+  }
+}
+
+canvas.addEventListener('click', () => {
+  unlockAudio();
+  if (!modeOn) { activateMode(); return; }
+  if (appState === 'idle') startRecording();
+  else if (appState === 'listening') stopRecording();
+});
+
+// ══════════════════════════════════════════════════════════════
+//  MODE
+// ══════════════════════════════════════════════════════════════
+function activateMode() {
+  if (modeOn) return;
+  unlockAudio();
+  modeOn = true;
+  document.getElementById('activate-btn').textContent = 'desativar';
+  document.getElementById('activate-btn').classList.add('on');
+  document.getElementById('hint-text').innerHTML = 'diga <span>"ativar"</span> ou clique na tela';
+  setState('idle');
+}
+
+function deactivateMode() {
+  modeOn = false;
+  document.getElementById('activate-btn').textContent = 'ativar';
+  document.getElementById('activate-btn').classList.remove('on');
+  document.getElementById('hint-text').innerHTML = 'diga <span>"ativar"</span> ou clique na tela para começar';
+  stopAll();
+  setState('idle');
+  startWake();
+}
+
+function toggleMode() {
+  if (modeOn) deactivateMode(); else { activateMode(); startWake(); }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  WAKE WORD  (Web Speech API — leve, só detecta "ativar")
+// ══════════════════════════════════════════════════════════════
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let wakeRec = null;
+
+function startWake() {
+  if (!SR) return;
+  if (wakeRec) { try { wakeRec.abort(); } catch(e){} wakeRec = null; }
+  wakeRec = new SR();
+  wakeRec.lang = 'pt-BR'; wakeRec.continuous = true; wakeRec.interimResults = true;
+  wakeRec.onresult = (e) => {
+    const text = e.results[e.results.length - 1][0].transcript.toLowerCase();
+    if ((text.includes('ativar') || text.includes('ativa')) && appState === 'idle') {
+      stopWake();
+      if (!modeOn) activateMode();
+      setState('wake');
+      setTimeout(startRecording, 500);
+    }
+  };
+  wakeRec.onerror = () => {};
+  wakeRec.onend   = () => { if (appState === 'idle') setTimeout(startWake, 700); };
+  try { wakeRec.start(); } catch(e){}
+}
+function stopWake() {
+  if (wakeRec) { try { wakeRec.abort(); } catch(e){} wakeRec = null; }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  AUDIO RECORDING  (MediaRecorder → chunks → base64 → Gemini)
+// ══════════════════════════════════════════════════════════════
+let mediaRec     = null;
+let audioChunks  = [];
+let audioStream  = null;
+let silenceTimer = null;
+let audioCtx     = null;
+let analyserNode = null;
+
+async function startRecording() {
+  if (appState !== 'idle' && appState !== 'wake') return;
+  try {
+    audioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+  } catch(e) {
+    showErr('Microfone indisponível: ' + e.message);
+    setState('idle');
+    if (modeOn) startWake();
+    return;
+  }
+
+  setState('listening');
+  audioChunks = [];
+
+  // Pick best supported mime type
+  const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4']
+    .find(t => MediaRecorder.isTypeSupported(t)) || '';
+
+  mediaRec = new MediaRecorder(audioStream, mimeType ? { mimeType } : {});
+  mediaRec.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
+  mediaRec.onstop = () => processAudio(mimeType || 'audio/webm');
+  mediaRec.start(100); // collect chunks every 100ms
+
+  // Silence detection via RMS (muito mais confiável que avg de freq)
+  audioCtx     = new (window.AudioContext || window.webkitAudioContext)();
+  analyserNode = audioCtx.createAnalyser();
+  analyserNode.fftSize = 2048;
+  const src = audioCtx.createMediaStreamSource(audioStream);
+  src.connect(analyserNode);
+
+  const timeDom  = new Float32Array(analyserNode.fftSize);
+  let silCount   = 0;
+  let hasSound   = false;
+  const RMS_TALK = 0.015;   // RMS mínimo para considerar voz
+  const SIL_TICKS = 12;     // 12 × 100ms = 1.2s de silêncio → para
+
+  const maxTimer = setTimeout(() => stopRecording(), 20000); // max 20s
+
+  silenceTimer = setInterval(() => {
+    analyserNode.getFloatTimeDomainData(timeDom);
+    // Calcula RMS real
+    let sum = 0;
+    for (let i = 0; i < timeDom.length; i++) sum += timeDom[i] * timeDom[i];
+    const rms = Math.sqrt(sum / timeDom.length);
+
+    if (rms > RMS_TALK) {
+      hasSound = true;
+      silCount = 0;
+    } else if (hasSound) {
+      silCount++;
+      if (silCount >= SIL_TICKS) {
+        clearTimeout(maxTimer);
+        stopRecording();
+      }
+    }
+  }, 100);
+}
+
+function stopRecording() {
+  clearInterval(silenceTimer); silenceTimer = null;
+  if (mediaRec && mediaRec.state !== 'inactive') {
+    try { mediaRec.stop(); } catch(e){}
+  }
+  if (audioStream) { audioStream.getTracks().forEach(t => t.stop()); audioStream = null; }
+  if (audioCtx)   { try { audioCtx.close(); } catch(e){} audioCtx = null; }
+}
+
+async function processAudio(mimeType) {
+  if (!audioChunks.length) {
+    setState('idle'); if (modeOn) startWake(); return;
+  }
+
+  setState('transcribing');
+  const blob   = new Blob(audioChunks, { type: mimeType });
+  audioChunks  = [];
+
+  // Convert blob → base64
+  const base64 = await new Promise((res, rej) => {
+    const reader = new FileReader();
+    reader.onload  = () => res(reader.result.split(',')[1]);
+    reader.onerror = rej;
+    reader.readAsDataURL(blob);
+  });
+
+  try {
+    const r = await fetch('/transcribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audio: base64, mimeType }),
+    });
+    const { transcript, error } = await r.json();
+    if (error) throw new Error(error);
+    if (!transcript || transcript.length < 2) {
+      setState('idle'); if (modeOn) startWake(); return;
+    }
+    document.getElementById('you-text').textContent = transcript;
+    sendAI(transcript);
+  } catch(e) {
+    showErr('Transcrição: ' + e.message);
+    setState('idle'); if (modeOn) startWake();
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  CHAT INPUT  (digitado)
+// ══════════════════════════════════════════════════════════════
+function sendChat() {
+  unlockAudio();
+  const input = document.getElementById('chat-input');
+  const text  = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  stopWake();
+  document.getElementById('you-text').textContent = text;
+  sendAI(text);
+}
+
+// ══════════════════════════════════════════════════════════════
+//  AI  (Groq via /voice)
+// ══════════════════════════════════════════════════════════════
+let history = [];
+
+async function sendAI(text) {
+  setState('thinking');
+  document.getElementById('ai-text').textContent = '';
+  history.push({ role: 'user', content: text });
+  if (history.length > 14) history = history.slice(-14);
+
+  try {
+    const res = await fetch('/voice', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, history: history.slice(0, -1) }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const { reply, error } = await res.json();
+    if (error) throw new Error(error);
+    history.push({ role: 'assistant', content: reply });
+    document.getElementById('ai-text').textContent = reply;
+    speak(reply, true);
+  } catch(e) {
+    showErr('Erro: ' + e.message);
+    setState('idle'); if (modeOn) startWake();
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  WEB AUDIO CONTEXT — desbloqueado no primeiro gesto do user
+//  (resolve o bloqueio de autoplay do Chrome para chamadas async)
+// ══════════════════════════════════════════════════════════════
+let ttsCtx    = null;
+let ttsSource = null;
+
+function unlockAudio() {
+  if (ttsCtx) {
+    if (ttsCtx.state === 'suspended') ttsCtx.resume();
+    return;
+  }
+  ttsCtx = new (window.AudioContext || window.webkitAudioContext)();
+}
+
+function speakStop() {
+  try { if (ttsSource) { ttsSource.stop(); ttsSource.disconnect(); } } catch(e){}
+  ttsSource = null;
+}
+
+// ══════════════════════════════════════════════════════════════
+//  TTS — Google TTS proxy → Web Audio API com voz estilo Jarvis
+//  (grave, robótico, sintético — pitch baixo + filtros + compressor)
+// ══════════════════════════════════════════════════════════════
+async function speak(text, resume) {
+  speakStop();
+  setState('speaking');
+  startFreqSim();
+
+  try {
+    const res = await fetch('/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    });
+    if (!res.ok) throw new Error('TTS HTTP ' + res.status);
+
+    const arrayBuf = await res.arrayBuffer();
+
+    if (!ttsCtx) ttsCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ttsCtx.state === 'suspended') await ttsCtx.resume();
+
+    const audioBuf = await ttsCtx.decodeAudioData(arrayBuf);
+
+    // ── Cadeia de processamento estilo Jarvis ──
+    const src = ttsCtx.createBufferSource();
+    src.buffer = audioBuf;
+    src.playbackRate.value = 0.80;   // pitch mais grave (80% da velocidade original)
+
+    // Boost de graves — voz mais encorpada e profunda
+    const bass = ttsCtx.createBiquadFilter();
+    bass.type      = 'lowshelf';
+    bass.frequency.value = 180;
+    bass.gain.value      = 10;
+
+    // Corte leve nos agudos — menos sibilância, mais robótico
+    const high = ttsCtx.createBiquadFilter();
+    high.type      = 'highshelf';
+    high.frequency.value = 3500;
+    high.gain.value      = -6;
+
+    // Pico médio leve — presença de voz sintética
+    const mid = ttsCtx.createBiquadFilter();
+    mid.type      = 'peaking';
+    mid.frequency.value = 900;
+    mid.Q.value         = 1.2;
+    mid.gain.value      = 4;
+
+    // Compressor — dinâmica apertada, mais mecânico
+    const comp = ttsCtx.createDynamicsCompressor();
+    comp.threshold.value = -18;
+    comp.knee.value      = 4;
+    comp.ratio.value     = 10;
+    comp.attack.value    = 0.003;
+    comp.release.value   = 0.15;
+
+    // Ganho final para compensar o playbackRate lento
+    const gain = ttsCtx.createGain();
+    gain.gain.value = 1.3;
+
+    // Conecta a cadeia: src → bass → mid → high → comp → gain → saída
+    src.connect(bass);
+    bass.connect(mid);
+    mid.connect(high);
+    high.connect(comp);
+    comp.connect(gain);
+    gain.connect(ttsCtx.destination);
+
+    ttsSource = src;
+
+    src.onended = () => {
+      ttsSource = null;
+      stopFreqSim();
+      setState('idle');
+      if (resume && modeOn) startWake();
+    };
+
+    src.start(0);
+  } catch (e) {
+    console.error('[TTS]', e.message);
+    ttsSource = null;
+    stopFreqSim();
+    setState('idle');
+    if (resume && modeOn) startWake();
+  }
+}
+
+function stopAll() {
+  speakStop();
+  stopWake();
+  stopRecording();
+  stopFreqSim();
+  freqSmooth.fill(0);
+}
+
+function showErr(msg) {
+  const el = document.getElementById('err');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 5000);
+}
+
+// Inicia wake word ao carregar — AudioContext desbloqueado no primeiro gesto
+startWake();
+</script>
+</body>
+</html>

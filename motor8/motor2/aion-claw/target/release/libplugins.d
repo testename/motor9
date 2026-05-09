@@ -1,0 +1,1 @@
+/home/runner/workspace/motor2/aion-claw/target/release/libplugins.rlib: /home/runner/workspace/motor2/aion-claw/brain/crates/plugins/src/hooks.rs /home/runner/workspace/motor2/aion-claw/brain/crates/plugins/src/lib.rs

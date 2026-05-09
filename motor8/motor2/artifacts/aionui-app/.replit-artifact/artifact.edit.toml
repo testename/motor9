@@ -1,0 +1,23 @@
+kind = "web"
+previewPath = "/"
+title = "AionUI"
+version = "1.0.0"
+id = "artifacts/aionui-app"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 3000
+
+[services.development]
+run = "bash /home/runner/workspace/fala/aionui/start-dev.sh"
+
+[services.env]
+PORT = "3000"
+BASE_PATH = "/"
+ALLOW_REMOTE = "true"

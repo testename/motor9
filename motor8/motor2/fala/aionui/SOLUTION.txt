@@ -1,0 +1,177 @@
+================================================================================
+  AionUI on Replit — Complete Solution
+  Confirmed working: 2026-05-02
+================================================================================
+
+OBJECTIVE
+---------
+Clone and run AionUI (https://github.com/iOfficeAI/AionUi) on Replit with:
+  1. All 4 Replit AI models (OpenAI, Anthropic, Gemini, OpenRouter) via Replit credits
+  2. All 4 MCP servers with REAL connections (JSON-RPC 2.0, not fake mcp_ready)
+  3. All models respond to user messages through the WebSocket bridge
+  4. MCP tools available to AI during every conversation turn
+
+CONFIRMED WORKING (end-to-end verified via WebSocket test)
+----------------------------------------------------------
+[OK] OpenAI provider     — gpt-4.1 via Replit AI Integration
+[OK] Anthropic provider  — claude-haiku-4-5 via Replit AI Integration
+[OK] Gemini provider     — gemini-2.0-flash via Replit AI Integration
+[OK] OpenRouter provider — google/gemini-2.0-flash-001 via Replit AI Integration
+
+[OK] executor-mcp   — 4 tools: run_shell, read_file, write_file, list_directory
+[OK] workflow-mcp   — 4 tools: create_workflow, list_workflows, run_workflow, delete_workflow
+[OK] multiagent-mcp — 4 tools: ask_openai, ask_anthropic, ask_gemini, ask_best
+[OK] registry-mcp   — 3 tools: list_all_capabilities, suggest_for_task, get_server_status
+
+[OK] AI actively uses MCP tools during conversations (verified: registry-mcp called)
+[OK] Streaming responses delivered through WebSocket bridge (chat.response.stream events)
+[OK] 15 total MCP tools available per session
+
+
+SERVER STARTUP LOG (confirmed on every restart)
+-----------------------------------------------
+[Replit AI] Providers ready: Replit AI · OpenAI, Replit AI · Anthropic, Replit AI · Gemini, Replit AI · OpenRouter
+[Replit MCP] Servers ready: executor-mcp, workflow-mcp, multiagent-mcp, registry-mcp
+[AionrsManager] info: [MCP] executor-mcp connected — 4 tool(s): run_shell, read_file, write_file, list_directory
+[AionrsManager] info: [MCP] workflow-mcp connected — 4 tool(s): create_workflow, list_workflows, run_workflow, delete_workflow
+[AionrsManager] info: [MCP] multiagent-mcp connected — 4 tool(s): ask_openai, ask_anthropic, ask_gemini, ask_best
+[AionrsManager] info: [MCP] registry-mcp connected — 3 tool(s): list_all_capabilities, suggest_for_task, get_server_status
+
+
+ARCHITECTURE
+------------
+The solution replaces the original Rust `aionrs` binary with a Bun/JavaScript
+implementation that speaks the same JSON-RPC stdin/stdout protocol while adding
+full MCP client support.
+
+  [AionUI Web Server - dist-server/server.mjs, Bun, port 3000]
+    |
+    +-- WebSocket Bridge (Authorization: Bearer <JWT>)
+    +-- initReplitProviders: seeds providers + MCP servers into DB on startup
+    +-- AionrsManager: reads mcp.config, injects MCPs into every aionrs task
+         |
+         | spawn (stdin/stdout JSON-RPC)
+         v
+  [bin/aionrs  -  Bun JavaScript binary]
+    - Receives: add_mcp_server, message, stop, ping
+    - Emits:    ready, stream_start, text_delta, stream_end, mcp_ready, info
+
+    McpClient class (per MCP server):
+      - Spawns MCP subprocess via child_process.spawn
+      - JSON-RPC 2.0: initialize -> tools/list -> tools/call
+      - Serial queue prevents race conditions
+      - pendingMcpCount guards message processing (message waits for MCPs)
+      - 20s timeout per RPC call
+
+    Provider streaming loops:
+      - OpenAI:     /chat/completions (SSE, tool_calls delta accumulation)
+      - Anthropic:  /v1/messages (SSE, content_block_start/input_json_delta)
+      - Gemini:     /models/{model}:streamGenerateContent (SSE, functionCall parts)
+      - Up to 8 tool-calling turns per message
+
+         |            |            |            |
+   [executor-mcp] [workflow-mcp] [multiagent-mcp] [registry-mcp]
+   (4 tools each via mcp-servers/{name}/index.mjs, Bun subprocess)
+
+
+KEY FILES MODIFIED / CREATED
+------------------------------
+1. bin/aionrs
+   - Complete Bun/JavaScript rewrite of the original Rust binary
+   - McpClient class: spawns MCP subprocess, JSON-RPC 2.0 lifecycle
+   - pendingMcpCount guard: message handler waits for all MCPs to connect
+   - Streaming loops for OpenAI, Anthropic, Gemini with tool calling
+   - Auth: reads AI_INTEGRATIONS_*_{BASE_URL,API_KEY} env vars
+
+2. src/process/task/AionrsManager.ts  (lines 157-182)
+   - Reads mcp.config from ProcessConfig on task creation
+   - Injects all enabled stdio MCP servers as stdioMcpServers into every session
+
+3. src/process/utils/initReplitProviders.ts
+   - MCP_BASE path: join(__dirname, '..', 'mcp-servers')
+     FIXED from broken: join(__dirname, '..', '..', '..', 'mcp-servers')
+   - Seeds all 4 Replit AI providers into model.config on startup
+   - Seeds all 4 MCP servers into mcp.config on startup with correct bun paths
+   - seedMcpServers() always updates transport.command/args on restart
+
+4. src/process/agent/aionrs/envBuilder.ts
+   - Added 'gemini' platform handling so Gemini uses correct provider flag
+
+5. mcp-servers/{executor,workflow,multiagent,registry}/index.mjs  [NEW]
+   - executor-mcp:   run_shell, read_file, write_file, list_directory
+   - workflow-mcp:   create_workflow, list_workflows, run_workflow, delete_workflow
+   - multiagent-mcp: ask_openai, ask_anthropic, ask_gemini, ask_best
+   - registry-mcp:   list_all_capabilities, suggest_for_task, get_server_status
+
+6. mcp-servers/shared/mcpBase.mjs  [NEW]
+   - Shared MCP stdio transport: JSON-RPC 2.0 server, async tool handling
+
+
+BUGS FOUND AND FIXED
+--------------------
+Bug 1: MCP_BASE wrong path (root cause of "Module not found" error)
+  dist-server/__dirname = /home/runner/workspace/dist-server
+  BROKEN: join(__dirname, '..','..','..','mcp-servers') -> /home/mcp-servers
+  FIXED:  join(__dirname, '..','mcp-servers')           -> /home/runner/workspace/mcp-servers
+
+Bug 2: Race condition — message processed before MCPs connected
+  Root cause: rl.on('line') is async; all add_mcp_server + message handlers ran concurrently
+  FIXED: pendingMcpCount++ IMMEDIATELY in case handler (before async queue)
+         message case: if (pendingMcpCount > 0) -> onAllMcpsReady(handleMessage)
+
+Bug 3: WebSocket auth — URL query ?token= not accepted by AionUI server
+  FIXED: Pass JWT via Authorization: Bearer <token> header
+
+Bug 4: MCP processes exited during initialization (4 concurrent MCPs vs serial)
+  FIXED: Serial MCP queue (mcpQueue = mcpQueue.then(() => addMcpServer(cmd)))
+
+
+RUNNING THE APP
+---------------
+Start:   bash start-dev.sh    (or "Start application" workflow in Replit)
+URL:     http://localhost:3000
+Port:    3000
+
+Required env vars (set automatically by Replit AI Integrations):
+  AI_INTEGRATIONS_OPENAI_BASE_URL / AI_INTEGRATIONS_OPENAI_API_KEY
+  AI_INTEGRATIONS_ANTHROPIC_BASE_URL / AI_INTEGRATIONS_ANTHROPIC_API_KEY
+  AI_INTEGRATIONS_GEMINI_BASE_URL / AI_INTEGRATIONS_GEMINI_API_KEY
+  AI_INTEGRATIONS_OPENROUTER_BASE_URL / AI_INTEGRATIONS_OPENROUTER_API_KEY
+
+Default models:
+  OpenAI:     gpt-4.1
+  Anthropic:  claude-haiku-4-5
+  Gemini:     gemini-2.0-flash
+  OpenRouter: google/gemini-2.0-flash-001
+
+
+WEBSOCKET PROTOCOL
+------------------
+Connect: ws://localhost:3000/ws
+Auth:    Authorization: Bearer <JWT>   (query param ?token= NOT supported)
+
+JWT: { userId, username, tokenId, iss:'aionui', aud:'aionui-webui', exp }
+     Signed with HMAC-SHA256, secret in AUTH_CONFIG.JWT.SECRET
+
+Send message:
+  { name: 'subscribe-chat.send.message',
+    data: { id: '<uuid>', data: { input: '<text>', msg_id: '<uuid>', conversation_id: '<id>' } } }
+
+Receive events:
+  chat.response.stream — type: request_trace | info | content | finish
+  app.log-stream       — server-side log lines
+
+
+MCP TOOL CALLING EVIDENCE
+--------------------------
+When a user asks "List your available MCP tools":
+  [server] [AionrsManager] info: [MCP] executor-mcp connected — 4 tool(s): ...
+  [server] [AionrsManager] info: [MCP] workflow-mcp connected — 4 tool(s): ...
+  [server] [AionrsManager] info: [MCP] multiagent-mcp connected — 4 tool(s): ...
+  [server] [AionrsManager] info: [MCP] registry-mcp connected — 3 tool(s): ...
+  [server] [AionrsManager] info: -> tool: list_all_capabilities({})
+  [server] [AionrsManager] info: <- result: 4 MCP servers, 15 tools total: ...
+
+AI response includes all 15 tools organized by server with descriptions.
+
+================================================================================

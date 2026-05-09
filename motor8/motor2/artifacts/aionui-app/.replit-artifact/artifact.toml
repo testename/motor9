@@ -1,0 +1,22 @@
+kind = "web"
+previewPath = "/aionui-staging"
+title = "AionUI (staging)"
+version = "1.0.0"
+id = "artifacts/aionui-app"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/aionui-staging" ]
+localPort = 21364
+
+[services.development]
+run = "pnpm --filter @workspace/aionui-app run dev"
+
+[services.env]
+PORT = "21364"
+BASE_PATH = "/aionui-staging"

@@ -1,0 +1,48 @@
+quero que voce fasa tudo exatamente da forma como este documento esta informado tudo 100% real e funcional com testes reais deitos por voce replit e voce é obrigado a fazer extamnete tudo em uma unica sessao
+
+O que já funciona hoje:
+
+Gravar voz com o botão de microfone → transcreve automaticamente
+Toggle "auto-send": envia a mensagem para o agente assim que a transcrição chega, sem precisar clicar em enviar
+Toggle "TTS": o agente responde e o áudio é reproduzido automaticamente
+Enquanto o TTS está tocando, nova gravação cancela a reprodução automaticamente
+Ou seja, com os dois toggles ativados nas Settings, o fluxo já é:
+pressiona mic → fala → AI processa → AI responde em voz
+
+O que ainda exige interação manual:
+
+O único passo que ainda é manual é pressionar o botão de microfone para iniciar cada gravação. Você tem que clicar para começar e clicar (ou parar) para terminar. Não é totalmente mãos livres.
+
+O que precisaria para ser 100% por voz sem tocar na tela:
+
+1. Detecção automática de voz (VAD — Voice Activity Detection)
+O microfone ficaria sempre ouvindo. Quando você começar a falar, ele detecta e inicia a gravação sozinho. Quando parar de falar por alguns segundos, encerra e envia automaticamente. Isso eliminaria completamente o botão.
+
+2. Modo contínuo / sempre ouvindo
+Após o TTS terminar de falar a resposta, o microfone volta a ouvir automaticamente, criando um ciclo: você fala → AI responde em voz → microfone volta a ouvir → você fala de novo.
+
+3. Opcional: palavra de ativação (wake word)
+Algo como falar "AionUI" para acordar o microfone sem precisar tocar em nada, útil se estiver com a tela longe.
+
+Resumo:
+
+Recurso	Situação
+Gravação de voz	✅ Já existe
+Transcrição automática (STT)	✅ Já existe
+Envio automático após transcrição	✅ Já existe (toggle nas Settings)
+Resposta em voz (TTS)	✅ Já existe (toggle nas Settings)
+Detecção automática de início/fim de fala (VAD)	❌ Não existe ainda
+Modo contínuo (ciclo voz → resposta → voz)	❌ Não existe ainda
+Palavra de ativação (wake word)	❌ Não existe ainda
+Para ter uma experiência completamente por voz, o que mais faria diferença seria o VAD + modo contínuo. Com isso, você abre o AionUI, ativa o modo voz, e a partir daí conversa naturalmente sem tocar na tela em nenhum momento.
+
+
+em nosso programa tem funçoes, ferramentas entre outras coisa encontre todas que so pode ser feitas de forma manual quero que voce faça uma busca profunda a procura de todas. e faça exemplo "tipo uma ligação direta com o chat" para que eu consiga ter acesso a ela por meio do chat e assim poder "configurara por meio do comando de voz" quero tudo de forma 100% real e funcional com testes reais feito por voce... quero que antes de cada fase voce faça Auditoria detalhada
+Coisas que eu preciso provar com teste real (não só assumir)
+
+para garantir que função realmente fazer sua função tudo de forma real sem erros ou bugs tudo testado de forma real
+então antes de fazer qualquer cousa faça uma pre analise em busca de erro, edge, bugs ou qualquer coisa que atrapalhe nossa CRIAÇÃO E LEMBRE LEMBRE DE SALVAR AS ATUALIZAÇOES FEITAS EM NOSSO PLANO  e depois de cada vace voce faça Auditoria detalhada
+Coisas que eu preciso provar com teste real (não só assumir)
+
+para garantir que função realmente fazer sua função tudo de forma real sem erros ou bugs tudo testado de forma real
+então antes de fazer qualquer cousa faça uma pre analise em busca de erro, edge, bugs ou qualquer coisa que atrapalhe nossa CRIAÇÃO E LEMBRE LEMBRE DE SALVAR AS ATUALIZAÇOES FEITAS EM NOSSO PLANO 

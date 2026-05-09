@@ -1,0 +1,482 @@
+================================================================================
+ANÁLISE: DIFICULDADE DE IMPLEMENTAÇÃO × GANHO × RELEVÂNCIA
+Motor: aion-claw | 36 Lacunas Mapeadas
+Data: Maio 2026
+================================================================================
+
+================================================================================
+TIER 1 — BAIXA DIFICULDADE + GANHO MÁXIMO
+(Implementar primeiro — maior retorno pelo menor esforço)
+================================================================================
+
+#1  AGENTS.md / CLAUDE.md por projeto
+    Dificuldade : BAIXA
+    Ganho       : ALTO
+    Relevância  : CRÍTICA
+    O que é     : Lê automaticamente um arquivo no repositório com instruções
+                  permanentes do projeto (convenções, arquitetura, comandos,
+                  contexto de negócio). Sem isso, usuário repete as mesmas
+                  instruções a cada nova sessão.
+    Quem tem    : Claude Code (CLAUDE.md), Codex CLI (AGENTS.md)
+    Padrão AAIF : Sim — OpenAI doou AGENTS.md ao Linux Foundation (AAIF)
+    Por que agora: Baixíssima implementação, impacto imediato e diário
+
+--------------------------------------------------------------------------------
+
+#2  Modo Plan antes de executar
+    Dificuldade : BAIXA
+    Ganho       : ALTO
+    Relevância  : CRÍTICA
+    O que é     : Agente propõe um plano completo antes de tocar em qualquer
+                  arquivo. Usuário aprova ou ajusta antes da execução.
+    Quem tem    : Claude Code, Codex CLI, Cline, Gemini CLI
+    Por que agora: AgentMode já existe (Default/AutoEdit/Yolo) — Plan é só
+                  mais um modo. Impacto imediato na confiança do usuário.
+
+--------------------------------------------------------------------------------
+
+#3  Adversary LLM Reviewer
+    Dificuldade : BAIXA
+    Ganho       : ALTO
+    Relevância  : ALTA
+    O que é     : Um segundo LLM independente revisa CADA tool call antes de
+                  executar — com acesso à tarefa original e contexto recente.
+                  Retorna ALLOW ou BLOCK com raciocínio. Superior ao hook
+                  chains porque entende nuance e intenção, não só padrões.
+    Quem tem    : Goose (Adversary Mode — ~/.config/goose/adversary.md)
+    Por que agora: Usa o mesmo provider já configurado, sem API key extra.
+                  Resolve o gap crítico de segurança de forma elegante.
+
+--------------------------------------------------------------------------------
+
+#4  Telemetria conectada
+    Dificuldade : BAIXA
+    Ganho       : MÉDIO
+    Relevância  : ALTA
+    O que é     : Ligar o crate `telemetry` (já existe no brain) ao bin.
+                  Substituir os eprintln! diretos por tracing/metrics.
+    Quem tem    : Todos os motores maduros têm observabilidade
+    Por que agora: Sem dados de produção é impossível melhorar com evidências.
+
+--------------------------------------------------------------------------------
+
+#5  Timeout por ferramenta configurável
+    Dificuldade : BAIXA
+    Ganho       : MÉDIO
+    Relevância  : ALTA
+    O que é     : Timeout diferente por tipo de ferramenta — grep=5s,
+                  build=120s, bash genérico=30s. Configável pelo usuário.
+    Quem tem    : Todos os motores maduros têm
+    Por que agora: Sem timeout o agente pode travar indefinidamente.
+                  Problema básico de confiabilidade — bloqueia adoção.
+
+--------------------------------------------------------------------------------
+
+#6  Workflow Recipes YAML
+    Dificuldade : BAIXA
+    Ganho       : ALTO
+    Relevância  : ALTA
+    O que é     : Captura qualquer sessão como um arquivo YAML portável com
+                  instruções, extensões permitidas, parâmetros dinâmicos,
+                  outputs estruturados e sub-recipes. Compartilhável com
+                  equipes e executável em CI/CD.
+    Quem tem    : Goose (Recipes)
+    Por que agora: Diferencial único no mercado open-source. Baixa complexidade
+                  de implementação, alto valor para times e automação.
+
+--------------------------------------------------------------------------------
+
+#7  Atomic git commits por mudança
+    Dificuldade : BAIXA
+    Ganho       : MÉDIO
+    Relevância  : MÉDIA
+    O que é     : Cada edição feita pelo agente vira um commit Git automático
+                  com mensagem gerada pelo LLM. Histórico granular, rollback
+                  trivial de qualquer ação do agente.
+    Quem tem    : Aider
+    Por que agora: Dá rastreabilidade total ao que o agente fez. Gera
+                  confiança em usuários que temem mudanças indesejadas.
+
+--------------------------------------------------------------------------------
+
+#8  Lint/test automático pós-edição
+    Dificuldade : BAIXA
+    Ganho       : ALTO
+    Relevância  : ALTA
+    O que é     : Após cada mudança de arquivo, executa linter e suite de
+                  testes automaticamente. Se falha, agente vê o erro e
+                  auto-corrige antes de reportar ao usuário.
+    Quem tem    : Aider
+    Por que agora: Reduz drasticamente erros de compilação nas entregas.
+                  Muda a percepção de qualidade do motor imediatamente.
+
+--------------------------------------------------------------------------------
+
+#9  Compressão semântica de contexto (compress_summary_text)
+    Dificuldade : BAIXA
+    Ganho       : MÉDIO
+    Relevância  : MÉDIA
+    O que é     : Ao truncar histórico por limite de contexto, o próprio LLM
+                  resume o que foi cortado, preservando fatos importantes.
+                  Já existe no brain como compress_summary_text — não conectado.
+    Quem tem    : Claude Code faz isso
+    Por que agora: Já está no brain. Só precisa conectar ao loop de compactação.
+
+--------------------------------------------------------------------------------
+
+#10  Benchmark público documentado (SWE-bench)
+    Dificuldade : BAIXA*  (*baixa de implementar, mas exige esforço de infra)
+    Ganho       : ALTO
+    Relevância  : CRÍTICA
+    O que é     : Rodar o aion-claw no SWE-bench Verified e publicar o
+                  resultado no leaderboard oficial. Sem número público, o
+                  motor não existe para a comunidade técnica.
+    Referência  : Live-SWE-agent: 79.2% | OpenHands: ~77% | Claude Opus 4.7: 87.6%
+    Por que agora: Visibilidade, credibilidade, benchmark de qualidade contínuo.
+
+--------------------------------------------------------------------------------
+
+#11  Cost tracking por sessão
+    Dificuldade : BAIXA
+    Ganho       : MÉDIO
+    Relevância  : ALTA
+    O que é     : Rastrear tokens consumidos e custo estimado por sessão e
+                  por ferramenta. Exibir na UI e logar no histórico.
+    Quem tem    : Codex CLI, Goose
+    Por que agora: Requisito de adoção enterprise. Sem isso, times não
+                  conseguem estimar custos de automação.
+
+================================================================================
+TIER 2 — MÉDIA DIFICULDADE + GANHO ALTO
+(Implementar em seguida — diferenciadores de competitividade)
+================================================================================
+
+#12  MCP HTTP/SSE + Streamable HTTP (spec 2025-11-25)
+    Dificuldade : MÉDIA
+    Ganho       : ENORME
+    Relevância  : CRÍTICA
+    O que é     : Transporte remoto para MCP servers — HTTP, SSE e Streamable
+                  HTTP (padrão de 2025). Abre acesso aos 10.000+ servers MCP
+                  do ecossistema (Stripe, Cloudflare, GitHub, Slack remote...).
+    Situação    : aion-claw suporta spec 2024-11-05 (stdio apenas) — está
+                  3 versões atrás do padrão atual do Linux Foundation/AAIF.
+    Quem tem    : Cline, Goose, Claude Code
+    Por que agora: Sem HTTP/SSE, 90% do ecossistema MCP é inacessível.
+                  Maior gap de ecossistema identificado na pesquisa.
+
+--------------------------------------------------------------------------------
+
+#13  Sandbox seccomp (Linux) / sandbox-exec (macOS)
+    Dificuldade : MÉDIA
+    Ganho       : CRÍTICO
+    Relevância  : CRÍTICA
+    O que é     : Sandbox nativo por plataforma para execução de bash:
+                  - Linux: seccomp (filtra syscalls do processo filho)
+                  - macOS: sandbox-exec (Apple Seatbelt)
+                  - Windows: AppContainer
+                  O PermissionEnforcer já existe no brain — não conectado.
+    Quem tem    : Codex CLI (default em produção), Goose Desktop (macOS)
+    Por que agora: Bash sem sandbox é risco de segurança crítico em modo
+                  autônomo (yolo). Bloqueia adoção enterprise completamente.
+
+--------------------------------------------------------------------------------
+
+#14  LSP integrado via LspRegistry
+    Dificuldade : MÉDIA
+    Ganho       : ALTO
+    Relevância  : ALTA
+    O que é     : Integração com Language Server Protocol para obter
+                  diagnósticos reais do compilador, definições de símbolos
+                  e referências durante edições. LspRegistry e LspClient
+                  completos já existem no brain — não conectados.
+    Quem tem    : Claude Code usa LSP nativamente
+    Por que agora: Sem LSP, o agente edita "às cegas". Com LSP, cada edição
+                  é verificada pelo compilador real antes de reportar sucesso.
+
+--------------------------------------------------------------------------------
+
+#15  AST-based code search
+    Dificuldade : MÉDIA
+    Ganho       : ALTO
+    Relevância  : ALTA
+    O que é     : Busca semântica em representação de árvore AST — não apenas
+                  pattern matching de texto. Entende herança, polimorfismo,
+                  escopo. Sem falsos positivos de grep em strings/comentários.
+                  Ferramentas: search_class, search_method_in_class,
+                  get_class_hierarchy, search_code (por AST, não string).
+    Quem tem    : AutoCodeRover (provou melhora em SWE-bench)
+    Por que agora: Repositórios grandes — a diferença é enorme em precisão.
+
+--------------------------------------------------------------------------------
+
+#16  Spectrum-Based Fault Localization (SBFL)
+    Dificuldade : MÉDIA
+    Ganho       : ALTO
+    Relevância  : ALTA
+    O que é     : Análise de cobertura de testes para gerar ranking de suspeita
+                  de bug por linha de código. Calcula suspiciousness score
+                  baseado em: testes que FALHAM executam a linha vs. testes que
+                  PASSAM não executam. Agente começa investigação pelas linhas
+                  de maior suspeita.
+    Quem tem    : AutoCodeRover (exclusivo em motores open-source)
+    Por que agora: Reduz passos de investigação de bugs em 50-70% em repos
+                  com test suite adequada.
+
+--------------------------------------------------------------------------------
+
+#17  Multi-patch sampling + validação automática
+    Dificuldade : MÉDIA
+    Ganho       : ALTO
+    Relevância  : ALTA
+    O que é     : Em vez de um único patch, gera N patches candidatos via
+                  sampling de temperatura. Testa todos com a suite de testes
+                  do projeto. Filtra os que quebram testes. Ranqueia os
+                  restantes e propõe o melhor.
+    Custo       : Agentless prova que custa <$0.70 por tarefa no SWE-bench Lite
+    Quem tem    : Agentless
+    Por que agora: Taxa de acerto muito maior que patch único. Custo controlável.
+
+--------------------------------------------------------------------------------
+
+#18  Plugins dinâmicos via PluginTool
+    Dificuldade : MÉDIA
+    Ganho       : ALTO
+    Relevância  : ALTA
+    O que é     : Instalar e usar ferramentas de terceiros sem recompilar
+                  o motor. crates/plugins já tem ciclo de vida e descoberta
+                  implementados no brain — não conectado ao bin.
+    Quem tem    : Goose (70+ extensões instaláveis)
+    Por que agora: Sem plugins, extensibilidade = zero para quem não tem
+                  acesso ao código fonte. Ecossistema de contribuidores
+                  impossível sem isso.
+
+--------------------------------------------------------------------------------
+
+#19  Microagents por domínio tecnológico
+    Dificuldade : MÉDIA
+    Ganho       : ALTO
+    Relevância  : ALTA
+    O que é     : Agentes especializados ativados automaticamente quando
+                  palavras-chave aparecem no contexto. Ex: mencionar "GitHub"
+                  ativa o microagent de GitHub que injeta conhecimento
+                  específico sobre GitHub Actions, PRs, webhooks.
+    Quem tem    : OpenHands
+    Por que agora: Elimina necessidade de prompt manual para tecnologias
+                  específicas. Usuário não precisa saber o que ensinar ao agente.
+
+--------------------------------------------------------------------------------
+
+#20  ACI tools otimizadas para LLM
+    Dificuldade : MÉDIA
+    Ganho       : MÉDIO
+    Relevância  : MÉDIA
+    O que é     : Redesenhar as ferramentas nativas com interface projetada
+                  especificamente para como LLMs processam informação.
+                  Ex: edit com número de linha, goto, scroll_up/down,
+                  janela de arquivo com contexto formatado para o modelo.
+    Quem tem    : SWE-agent (ACI — Agent-Computer Interface, NeurIPS 2024)
+    Por que agora: Melhoria de qualidade que usuários sentem mas não conseguem
+                  nomear. Impacto moderado, mas custo também moderado.
+
+--------------------------------------------------------------------------------
+
+#21  Git worktrees isolados por subagente
+    Dificuldade : MÉDIA
+    Ganho       : ALTO
+    Relevância  : CRÍTICA
+    O que é     : Cada subagente trabalha em uma cópia isolada do repositório
+                  em branch própria. Subagente A não vê mudanças do Subagente B
+                  até o merge. Se um subagente corrompe algo, só seu worktree
+                  é afetado. Merge controlado pelo agente líder.
+    Quem tem    : Claude Code, Codex CLI
+    Por que agora: Pré-requisito para subagentes paralelos serem seguros.
+                  Sem worktrees, subagentes paralelos podem se destruir mutuamente.
+
+================================================================================
+TIER 3 — ALTA DIFICULDADE + GANHO TRANSFORMADOR
+(Implementar depois que a base está sólida — liderança de mercado)
+================================================================================
+
+#22  Conectar ConversationRuntime (fase 2)
+    Dificuldade : ALTA
+    Ganho       : ENORME
+    Relevância  : CRÍTICA
+    O que é     : Migrar bridge.rs (~900 linhas) para usar o
+                  runtime::ConversationRuntime do brain. O runtime já
+                  implementa tudo — o bin só reimplementa o que ele faz.
+    Por que importa: Resolve 70% de todas as outras lacunas de uma vez.
+                  Quando o upstream do brain evoluir, o motor pega automaticamente.
+    Nota        : Este é o maior ponto de alavancagem técnico do projeto inteiro.
+
+--------------------------------------------------------------------------------
+
+#23  Ponte async tokio no bin
+    Dificuldade : ALTA
+    Ganho       : ENORME
+    Relevância  : CRÍTICA
+    O que é     : Substituir reqwest::blocking por tokio assíncrono no
+                  aion-claw-bin. Atualmente cada conversa ocupa uma thread
+                  inteira enquanto espera a API (~150ms de handshake TLS
+                  repetido por chamada sem pool de conexões).
+    Por que importa: Sem async, subagentes paralelos verdadeiros são
+                  impossíveis. Tokio = centenas de sessões com as mesmas
+                  threads do OS.
+
+--------------------------------------------------------------------------------
+
+#24  Subagentes paralelos via WorkerRegistry
+    Dificuldade : ALTA
+    Ganho       : SUPERIOR
+    Relevância  : CRÍTICA
+    O que é     : Múltiplos workers paralelos com janela de contexto própria,
+                  cada um executando uma tarefa independente simultaneamente.
+                  WorkerRegistry e WorkerReadySnapshot já existem no brain.
+    Referência  : Claude Code: até 10 subagentes paralelos
+                  Codex CLI: sandboxes em nuvem paralelas (77.3% Terminal-Bench)
+    Por que importa: Tarefas complexas 5-10x mais rápidas. Sem isso, o motor
+                  não é competitivo para projetos sérios em 2026.
+
+--------------------------------------------------------------------------------
+
+#25  Agent Teams peer-to-peer
+    Dificuldade : ALTA
+    Ganho       : SUPERIOR
+    Relevância  : ALTA
+    O que é     : Múltiplas sessões independentes comunicando diretamente
+                  via mailbox e lista de tarefas compartilhada. Teammates
+                  trocam mensagens sem passar pelo agente coordenador.
+                  TeamRegistry completo já existe no brain — não conectado.
+    Diferença   : Subagentes reportam ao pai. Agent Teams conversam entre si.
+    Quem tem    : Claude Code (experimental, CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1)
+
+--------------------------------------------------------------------------------
+
+#26  Runtime Tool Synthesis
+    Dificuldade : ALTA
+    Ganho       : DIFERENCIADOR ÚNICO
+    Relevância  : MUITO ALTA
+    O que é     : O agente detecta que está faltando uma ferramenta, ESCREVE
+                  o script da ferramenta como código, registra no seu ambiente
+                  e continua a tarefa. Tudo dentro do mesmo episódio de execução.
+                  Não é treinamento offline — é auto-modificação ao vivo.
+    Quem tem    : Live-SWE-agent (atingiu 79.2% SWE-bench com scaffold mínimo)
+    Por que importa: Nenhum outro motor open-source tem isso. Seria liderança
+                  absoluta e diferencial único no mercado.
+
+--------------------------------------------------------------------------------
+
+#27  Docker/container sandbox
+    Dificuldade : ALTA
+    Ganho       : CRÍTICO PARA ENTERPRISE
+    Relevância  : CRÍTICA PARA ENTERPRISE
+    O que é     : Ambiente Docker isolado por sessão. Todo código arbitrário
+                  roda dentro do container sem risco ao host. Container
+                  customizável por projeto com imagem Docker do usuário.
+    Quem tem    : OpenHands (arquitetura central), inclui browser + Jupyter
+    Por que importa: Requisito de adoção enterprise. Sem isolamento, IT
+                  corporativo não aprova o motor para uso em produção.
+
+--------------------------------------------------------------------------------
+
+#28  Browser control nativo
+    Dificuldade : ALTA
+    Ganho       : ALTO
+    Relevância  : ALTA
+    O que é     : Navegar em URLs reais, fazer screenshots, clicar em elementos,
+                  preencher formulários, ler conteúdo de SPAs. Testes de
+                  integração visuais, scraping, automação de workflows completos.
+    Quem tem    : OpenHands (dentro do container), Cline, Codex CLI
+    Por que importa: Abre uma classe inteira de tarefas que hoje são impossíveis.
+
+--------------------------------------------------------------------------------
+
+#29  A2A Protocol (Agent2Agent)
+    Dificuldade : ALTA
+    Ganho       : ALTO
+    Relevância  : ALTA
+    O que é     : Protocolo aberto (Google → Linux Foundation/AAIF) para
+                  comunicação entre agentes de frameworks diferentes.
+                  JSON-RPC sobre HTTP com streaming SSE. Complementa o MCP.
+                  MCP conecta agente a ferramentas. A2A conecta agentes entre si.
+    Quem tem    : Google ADK, LangGraph, CrewAI, 50+ frameworks já implementam
+    Por que importa: Sem A2A, o motor não participa de workflows multi-agente
+                  cross-framework — que é onde o mercado enterprise vai em 2027.
+
+--------------------------------------------------------------------------------
+
+#30  Jupyter kernel integrado
+    Dificuldade : ALTA
+    Ganho       : ALTO (especialmente para data science/análise)
+    Relevância  : ALTA
+    O que é     : Execução Python interativa com estado persistente dentro
+                  do ambiente do agente. Plots, análise de dados, notebooks.
+    Quem tem    : OpenHands (dentro do container Docker)
+    Por que importa: Abre verticais além de coding puro (análise, ciência de dados).
+
+--------------------------------------------------------------------------------
+
+#31  MCP Apps (rich UI output de tools)
+    Dificuldade : ALTA
+    Ganho       : ALTO
+    Relevância  : ALTA
+    O que é     : Tools retornam HTML interativo em iframes sandboxed dentro
+                  do chat — botões clicáveis, formulários, dashboards, visualizações.
+                  Lançado em janeiro/2026, 9 enterprise partners no dia 1
+                  (Figma, Canva, Slack, Amplitude, Asana, Box, Clay, Hex, monday.com).
+    Quem tem    : Goose (e plataformas MCP-compatíveis via spec 2026)
+    Por que importa: UX completamente diferente — agente entrega interfaces,
+                  não apenas texto.
+
+================================================================================
+QUADRO RESUMO — MATRIZ DE PRIORIDADE
+================================================================================
+
+                DIFICULDADE: BAIXA      MÉDIA           ALTA
+                ──────────────────────────────────────────────────────
+GANHO: ENORME  │                       MCP HTTP/SSE    ConversationRuntime
+               │                                       Async tokio
+               │
+GANHO: ALTO    │ AGENTS.md             Sandbox         Subagentes paralelos
+               │ Plan mode             LSP integrado   Agent Teams
+               │ Adversary reviewer    AST search      Runtime Tool Synthesis
+               │ Workflow Recipes      SBFL            Docker sandbox
+               │ Lint/test pós-edição  Multi-patch     Browser control
+               │ Benchmark público     Plugins         A2A Protocol
+               │                       Microagents     MCP Apps
+               │                       Git worktrees
+               │
+GANHO: MÉDIO   │ Telemetria            ACI tools       Jupyter kernel
+               │ Timeout               ACP OAuth
+               │ Git commits
+               │ Compaction semântica
+               │ Cost tracking
+               │
+GANHO: ÚNICO   │                                       Runtime Tool Synthesis
+(diferenciador)│                                       (nenhum concorrente tem)
+
+================================================================================
+CONCLUSÃO EXECUTIVA
+================================================================================
+
+IMPLEMENTAR AGORA (semanas, baixo risco):
+  AGENTS.md + Plan mode + Adversary Reviewer + Lint/test pós-edição
+  + Workflow Recipes + Benchmark público + Timeout + Telemetria
+  → Motor fica imediatamente mais seguro, confiável e visível no mercado
+
+IMPLEMENTAR EM SEGUIDA (meses, base técnica):
+  MCP HTTP/SSE completo + Sandbox (seccomp/sandbox-exec) + LSP integrado
+  + AST search + SBFL + Multi-patch + Git worktrees + Async tokio
+  → Motor fica competitivo com Claude Code e Codex CLI
+
+IMPLEMENTAR PARA LIDERAR (longo prazo, transformador):
+  ConversationRuntime (fase 2) + Subagentes paralelos + Agent Teams
+  + Runtime Tool Synthesis + Docker sandbox + Browser + A2A Protocol
+  → Motor mais completo disponível em qualquer categoria open-source
+
+================================================================================
+FIM DA ANÁLISE
+Lacunas totais mapeadas: 36
+Tier 1 (baixa dificuldade): 11 lacunas
+Tier 2 (média dificuldade): 10 lacunas
+Tier 3 (alta dificuldade) : 10 lacunas (mais 5 lacunas originais de infra)
+================================================================================
